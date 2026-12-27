@@ -1,0 +1,10 @@
+[submodule "valheim-prop-hunt"]
+	path = valheim-prop-hunt
+	url = https://github.com/NickHarder/valheim-prop-hunt.git
+	branch = main
+	ignore = dirty
+[submodule "valheim-ttt"]
+	path = valheim-ttt
+	url = https://github.com/NickHarder/valheim-ttt.git
+	branch = main
+	ignore = dirty
