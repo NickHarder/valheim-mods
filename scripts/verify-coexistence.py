@@ -53,6 +53,7 @@ PH_HOTKEY_NAMES = (
     "SmokePuffKey",
     "ReconKey",
     "TackleKey",
+    "ForsakenSurgeKey",
 )
 
 TTT_HOTKEY_NAMES = (
