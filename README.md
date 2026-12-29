@@ -6,12 +6,19 @@ Both mods share a single anonymous Valheim 1.0 Managed DLL cache, identical `net
 
 ## Dual-Mod Coexistence — Install Both Together!
 
-**Valheim Prop Hunt (`v1.2.0`)** and **Valheim TTT (`v3.1.0`)** are engineered to live side-by-side in the **exact same r2modman/Gale profile or dedicated server** with **zero DLL swapping**, **zero hotkey collisions**, and **zero sky-arena collisions**:
+**Valheim Prop Hunt (`v1.3.0`)** and **Valheim TTT (`v3.2.0`)** are engineered to live side-by-side in the **exact same r2modman/Gale profile or dedicated server** with **zero DLL swapping**, **zero hotkey collisions**, and **zero sky-arena collisions**:
 
-| Mod | Version | Host Menu | Sky Arena Origin | Isolation & Coexistence |
-| --- | --- | --- | --- | --- |
-| **[Valheim Prop Hunt](./valheim-prop-hunt/)** | **`v1.2.0`** | **`[F4]`** 3-Tab Panel | `(4096, 5600, 4096)` | Inactive until `/ph start` or `[F4]`; blocks start if TTT is active; crash-safe inventory/character snapshots & late-joiner survival isolation. |
-| **[Valheim TTT](./valheim-ttt/)** | **`v3.1.0`** | **`[F6]`** Host Wizard | `(-4096, 5600, -4096)` | Dormant by default (`WorldActivationMode = TttWorldNamesOnly`) with dormant-safe mic; toggle live via `[F6]`, `/ttt enable`, or `/ttt disable`. |
+| Mod | Version | Host Menu | Sky Arena Origin | Verified Tests | Isolation & Coexistence |
+| --- | --- | --- | --- | --- | --- |
+| **[Valheim Prop Hunt](./valheim-prop-hunt/)** | **`v1.3.0`** | **`[F4]`** 3-Tab Panel | `(4096, 5600, 4096)` | `364` passing | Inactive until `/ph start` or `[F4]`; blocks start if TTT is active; crash-safe inventory/character snapshots & late-joiner survival isolation. |
+| **[Valheim TTT](./valheim-ttt/)** | **`v3.2.0`** | **`[F6]`** Host Wizard | `(-4096, 5600, -4096)` | `3802` passing | Dormant by default (`WorldActivationMode = TttWorldNamesOnly`) with dormant-safe mic; toggle live via `[F6]`, `/ttt enable`, or `/ttt disable`. |
+
+### Dual-Mod Hotkey Isolation (Zero Overlap)
+
+| Mod | Count | Default Hotkeys | Key Bindings Summary |
+| --- | --- | --- | --- |
+| **Valheim Prop Hunt (`v1.3.0`)** | **11** | `F4`, `F3`, `G`, `Q`, `E`, `F`, `T`, `X`, `C`, `R`, `K` | `F4` Menu, `F3` Scoreboard, `G` Copy/Possess Prop, `Q`/`E` Rotate Prop, `F` Lock Position, `T` Taunt, `X` Booby-Trap Decoy, `C` Smoke Puff, `R` Seeker Echo Pulse, `K` (`TackleKey`) Ankle-Biter Tackle |
+| **Valheim TTT (`v3.2.0`)** | **10** | `V`, `Y`, `M`, `B`, `I`, `H`, `J`, `F6`, `F1`, `Z` | `V` Proximity Voice PTT, `Y` Traitor Radio PTT, `M` Buy Menu, `B` Disguiser/Cloak, `I` TTT Inventory, `H` Drag Corpse, `J` Body Bag, `F6` Host Wizard, `F1` Role Guide, `Z` Quick-Callout Wheel |
 
 Switch between Prop Hunt and TTT on the same server or world without restarting Valheim or swapping mod profiles.
 
@@ -48,7 +55,7 @@ cd valheim-mods
 Auto-discovers active **r2modman** / **Gale** profiles or Steam Valheim and installs/updates one or both mods (PowerShell 5.1+ or 7):
 
 ```powershell
-# Install/update BOTH ValheimPropHunt v1.2.0 and ValheimTTT v3.1.0 together:
+# Install/update BOTH ValheimPropHunt v1.3.0 and ValheimTTT v3.2.0 together:
 .\scripts\install-windows.ps1 -Mods All
 
 # Or install a single mod:
@@ -58,7 +65,7 @@ Auto-discovers active **r2modman** / **Gale** profiles or Steam Valheim and inst
 
 ### Turnkey Dual-Mod Docker Dedicated Server
 
-Launch a ready-to-play headless dedicated server running **both** `ValheimPropHunt v1.2.0` and `ValheimTTT v3.1.0` (`-crossplay` disabled, UDP `2456–2458` exposed for game + TTT 3D Opus voice):
+Launch a ready-to-play headless dedicated server running **both** `ValheimPropHunt v1.3.0` and `ValheimTTT v3.2.0` (`-crossplay` disabled, UDP `2456–2458` exposed for game + TTT 3D Opus voice):
 
 ```bash
 docker compose up -d
@@ -73,7 +80,7 @@ All friends should run Valheim on **PC / Steam** with **`-crossplay` disabled** 
 1. Create a fresh Valheim profile in **r2modman** or **Gale** with:
    - `denikson-BepInExPack_Valheim` `5.4.2360`
    - `ValheimModding-Jotunn` `2.30.3`
-2. Install both mods into that single profile via `.\scripts\install-windows.ps1 -Mods All` (or import `valheim-prop-hunt/dist/ValheimPropHunt-1.2.0.zip` and `valheim-ttt/dist/ValheimTTT-3.1.0.zip` via **Settings -> Import local mod**).
+2. Install both mods into that single profile via `.\scripts\install-windows.ps1 -Mods All` (or import `valheim-prop-hunt/dist/ValheimPropHunt-1.3.0.zip` and `valheim-ttt/dist/ValheimTTT-3.2.0.zip` via **Settings -> Import local mod**).
 3. **1-Click Friend Sharing (`.r2z` Profile File)**:
    > **Tip:** r2modman/Gale **Profile Codes** do **not** include locally imported `.zip` mods! Instead, export your finished profile via **Settings -> Export profile as a file** (`.r2z`) and send that single `.r2z` file to your friends. Everyone imports it in 1 click (**Import / Update -> Import new profile -> From file**) and gets BepInEx, Jötunn, both mods, and matching configs automatically — or everyone can simply run `.\scripts\install-windows.ps1 -Mods All`.
 
@@ -83,8 +90,8 @@ All friends should run Valheim on **PC / Steam** with **`-crossplay` disabled** 
 
 | Path | Repository / Purpose |
 | --- | --- |
-| [`valheim-prop-hunt/`](./valheim-prop-hunt/) | **Valheim Prop Hunt v1.2.0** ([`NickHarder/valheim-prop-hunt`](https://github.com/NickHarder/valheim-prop-hunt)) — 6 competitive modes, AI Seeker bots, 3-tab `[F4]` woodpanel, Seeker `[R]` Echo Pulse, booby-trap decoys, Possess Prop mutator, 5 sky arenas, and crash-safe snapshots. |
-| [`valheim-ttt/`](./valheim-ttt/) | **Valheim TTT v3.1.0** ([`NickHarder/valheim-ttt`](https://github.com/NickHarder/valheim-ttt)) — Zero-console `[F6]` Host Wizard, `[Z]` quick-callout wheel, network-replicated bots, 5 game modes, 5 Chaos mutators, custom roles, inspectable corpses, DNA tracking, and `2458/UDP` 3D Opus voice. |
+| [`valheim-prop-hunt/`](./valheim-prop-hunt/) | **Valheim Prop Hunt v1.3.0** ([`NickHarder/valheim-prop-hunt`](https://github.com/NickHarder/valheim-prop-hunt)) — **10 modes** (adding `HunterRevenge` Ankle-Biter Tackle & `StormRoyale` *"Odin's Storm"* shrinking ring), **AI Hider Bots (`0..6`)** + AI Seeker bots, 3-tab `[F4]` woodpanel, Seeker `[R]` Echo Pulse, booby-trap decoys, Possess Prop mutator, **8 built-in sky arenas** (adding `AshlandsCitadel`, `MistlandsLibrary`, `SunkenCryptCourtyard`), crash-safe snapshots, and **`364` passing unit & Valheim 1.0 static audit tests**. |
+| [`valheim-ttt/`](./valheim-ttt/) | **Valheim TTT v3.2.0** ([`NickHarder/valheim-ttt`](https://github.com/NickHarder/valheim-ttt)) — Zero-console `[F6]` Host Wizard, `[Z]` quick-callout wheel, network-replicated bots, **6 game modes** (adding `JackalHunt`), **12 roles** (adding individually toggleable `Swapper`, `Deputy`, `Jackal`, `Medium`), **19 shop items** (adding `TTT_EclipseBlackout` *Fenrir Eclipse Blackout* sabotage event), **6 built-in sky arenas** (adding `AshlandsCitadel` and `MistlandsSanctum`), 5 Chaos mutators, inspectable corpses, DNA tracking, `2458/UDP` 3D Opus voice, and **`3802` passing unit & Valheim 1.0 static audit tests**. |
 | [`scripts/party-mods.sh`](./scripts/party-mods.sh) | Unified CLI for `setup`, `build`, `test`, `package`, `launch-macos`, and `stage-server`. |
 | [`scripts/install-windows.ps1`](./scripts/install-windows.ps1) | Windows 1-click installer for r2modman, Gale, or direct Steam installs (`-Mods All \| PropHunt \| TTT`). |
 | [`scripts/fetch-valheim-managed.sh`](./scripts/fetch-valheim-managed.sh) | One-time anonymous `DepotDownloader` script fetching live Valheim 1.0 Managed DLLs (`AppID 896660` / `Depot 896662`) into `.valheim-server/`. |

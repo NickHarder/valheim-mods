@@ -52,6 +52,7 @@ PH_HOTKEY_NAMES = (
     "DecoyDropKey",
     "SmokePuffKey",
     "ReconKey",
+    "TackleKey",
 )
 
 TTT_HOTKEY_NAMES = (
