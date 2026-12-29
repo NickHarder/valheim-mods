@@ -2,20 +2,29 @@
 set -euo pipefail
 
 # Unified CLI for building, testing, packaging, launching (macOS), and staging
-# dedicated servers for ValheimPropHunt (v1.2.0) and ValheimTTT (v3.1.0).
+# dedicated servers for the 4-Mod Valheim 1.0 Party Mods Suite:
+# ValheimPropHunt (v1.5.0), ValheimTTT (v3.4.0), ValheimFlood (v1.0.0), and ValheimDeathrun (v1.0.0).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 PH_DIR="${ROOT_DIR}/valheim-prop-hunt"
 TTT_DIR="${ROOT_DIR}/valheim-ttt"
+FLOOD_DIR="${ROOT_DIR}/valheim-flood"
+DR_DIR="${ROOT_DIR}/valheim-deathrun"
 MANAGED_DIR_DEFAULT="${ROOT_DIR}/.valheim-server/valheim_server_Data/Managed"
 MANAGED_DIR="${MANAGED_DIR:-${MANAGED_DIR_DEFAULT}}"
 
 PH_SLN="${PH_DIR}/ValheimPropHunt.sln"
 TTT_SLN="${TTT_DIR}/ValheimTTT.sln"
+FLOOD_SLN="${FLOOD_DIR}/ValheimFlood.sln"
+DR_SLN="${DR_DIR}/ValheimDeathrun.sln"
 PH_DLL="${PH_DIR}/src/ValheimPropHunt/bin/Release/net48/ValheimPropHunt.dll"
 TTT_DLL="${TTT_DIR}/src/ValheimTTT/bin/Release/net48/ValheimTTT.dll"
+FLOOD_DLL="${FLOOD_DIR}/src/ValheimFlood/bin/Release/net48/ValheimFlood.dll"
+DR_DLL="${DR_DIR}/src/ValheimDeathrun/bin/Release/net48/ValheimDeathrun.dll"
+FLOOD_TEST_CSPROJ="${FLOOD_DIR}/tests/ValheimFlood.Tests/ValheimFlood.Tests.csproj"
+DR_TEST_CSPROJ="${DR_DIR}/tests/ValheimDeathrun.Tests/ValheimDeathrun.Tests.csproj"
 
 VALHEIM_APP_PATH="${VALHEIM_APP_PATH:-${HOME}/Library/Application Support/Steam/steamapps/common/Valheim/Valheim.app}"
 PROFILE_DIR="${PROFILE_DIR:-${ROOT_DIR}/.valheim-macos-profile}"
@@ -37,7 +46,8 @@ die() {
 usage() {
   cat <<'EOF'
 Valheim Party Mods — Unified Workspace CLI
-Manages ValheimPropHunt (v1.2.0) and ValheimTTT (v3.1.0) individually or together.
+Manages the 4-Mod Valheim 1.0 Party Mods Suite individually or together:
+  ValheimPropHunt (v1.5.0), ValheimTTT (v3.4.0), ValheimFlood (v1.0.0), ValheimDeathrun (v1.0.0)
 
 Usage:
   ./scripts/party-mods.sh <command> [options]
@@ -47,38 +57,41 @@ Commands:
       Fetch Valheim 1.0 Managed DLLs into .valheim-server/valheim_server_Data/Managed
       (or copy from an existing local Steam Valheim install).
 
-  build [--mod all|prophunt|ttt]
+  build [--mod all|prophunt|ttt|flood|deathrun]
       Build Release binaries against the shared MANAGED_DIR.
 
-  test [--mod all|prophunt|ttt]
+  test [--mod all|prophunt|ttt|flood|deathrun]
       Run dotnet test -c Release --no-build (automatically builds first if Release
       outputs are missing), including Mono.Cecil Valheim 1.0 API audits.
 
-  package [--mod all|prophunt|ttt]
+  package [--mod all|prophunt|ttt|flood|deathrun]
       Build verified POSIX Thunderstore release archives:
         - valheim-prop-hunt/dist/ValheimPropHunt-<ver>.zip (+ .sha256)
         - valheim-ttt/dist/ValheimTTT-<ver>.zip (+ .sha256)
+        - valheim-flood/dist/ValheimFlood-<ver>.zip (+ .sha256)
+        - valheim-deathrun/dist/ValheimDeathrun-<ver>.zip (+ .sha256)
 
   verify-coexistence
-      Verify zero hotkey/RPC/ZDO collisions, 2D sky-arena/holding-room spatial
-      isolation, shared AppDomain mutex, Thunderstore archive parity, and
-      dual-mod staging cleanly into BepInEx/plugins/.
+      Verify zero hotkey/RPC/ZDO collisions, 4-quadrant 2D sky-arena/holding-room
+      spatial isolation, shared AppDomain mutex, Thunderstore archive parity, and
+      4-mod staging cleanly into BepInEx/plugins/.
 
-  publish-thunderstore [--mod all|prophunt|ttt] [--dry-run]
+  publish-thunderstore [--mod all|prophunt|ttt|flood|deathrun] [--dry-run]
       Verify Thunderstore readiness (thunderstore.toml, manifest.json,
       CHANGELOG.md, README.md, icon.png, dist zip) and publish via tcli.
       Pass --dry-run to inspect readiness without requiring TCLI_AUTH_TOKEN.
 
-  launch-macos [--mod all|prophunt|ttt] [--build] [--refresh] [--dry-run]
+  launch-macos [--mod all|prophunt|ttt|flood|deathrun] [--build] [--refresh] [--dry-run]
                [--arch auto|native|x86_64|arm64] [-- <extra Valheim args>]
       Launch non-destructive .valheim-macos-profile/ValheimModded.app with Prop Hunt,
-      TTT, or BOTH mods loaded together (never modifies vanilla Steam Valheim.app).
+      TTT, Flood, Deathrun, or ALL 4 mods loaded together (never modifies vanilla Steam Valheim.app).
 
-  stage-server <target-dir> [--mod all|prophunt|ttt] [--force]
-      Stage BepInEx/plugins DLLs (ValheimPropHunt, ValheimTTT, Jotunn if cached) and
-      starter configs into <target-dir> (accepts either server root or .../BepInEx).
+  stage-server <target-dir> [--mod all|prophunt|ttt|flood|deathrun] [--force]
+      Stage BepInEx/plugins DLLs (ValheimPropHunt, ValheimTTT, ValheimFlood,
+      ValheimDeathrun, Jotunn if cached) and starter configs into <target-dir>
+      (accepts either server root or .../BepInEx).
       When --mod all is used, writes com.valheimttt.mod.cfg with
-      WorldActivationMode = TttWorldNamesOnly so both mods coexist on one server.
+      WorldActivationMode = TttWorldNamesOnly so all 4 mods coexist on one server.
 
   help, --help, -h
       Show this help message.
@@ -99,8 +112,8 @@ EOF
 validate_mod() {
   local mod="$1"
   case "$mod" in
-    all|prophunt|ttt) return 0 ;;
-    *) die "Invalid --mod value '${mod}'. Expected: all, prophunt, or ttt." ;;
+    all|prophunt|ttt|flood|deathrun) return 0 ;;
+    *) die "Invalid --mod value '${mod}'. Expected: all, prophunt, ttt, flood, or deathrun." ;;
   esac
 }
 
@@ -140,6 +153,8 @@ find_local_jotunn_dll() {
     "${ROOT_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${PH_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${TTT_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
+    "${FLOOD_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
+    "${DR_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${HOME}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${PROFILE_DIR}/BepInEx/plugins/Jotunn/Jotunn.dll"
     "${PH_DIR}/.valheim-macos-profile/BepInEx/plugins/Jotunn/Jotunn.dll"
@@ -234,11 +249,19 @@ build_one() {
   case "$target" in
     prophunt)
       log "Building ValheimPropHunt (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${PH_SLN}" -c Release -p:ManagedDir="${MANAGED_DIR}"
+      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${PH_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
       ;;
     ttt)
       log "Building ValheimTTT (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${TTT_SLN}" -c Release -p:ManagedDir="${MANAGED_DIR}"
+      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${TTT_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      ;;
+    flood)
+      log "Building ValheimFlood (Release) with MANAGED_DIR=${MANAGED_DIR}..."
+      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${FLOOD_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      ;;
+    deathrun)
+      log "Building ValheimDeathrun (Release) with MANAGED_DIR=${MANAGED_DIR}..."
+      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${DR_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
       ;;
   esac
 }
@@ -248,7 +271,7 @@ cmd_build() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
         mod="$2"
         shift 2
         ;;
@@ -269,6 +292,12 @@ cmd_build() {
   if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
     build_one ttt
   fi
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    build_one flood
+  fi
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    build_one deathrun
+  fi
   log "Build complete (--mod ${mod})."
 }
 
@@ -286,7 +315,7 @@ test_one() {
         build_one prophunt
       fi
       log "Running ValheimPropHunt test suite (Release, --no-build)..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${PH_SLN}" -c Release --no-build
+      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${PH_SLN}" -c Release --no-build --disable-build-servers -v:minimal
       ;;
     ttt)
       local test_dll="${TTT_DIR}/tests/ValheimTTT.Tests/bin/Release/net8.0/ValheimTTT.Tests.dll"
@@ -295,7 +324,25 @@ test_one() {
         build_one ttt
       fi
       log "Running ValheimTTT test suite (Release, --no-build)..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${TTT_SLN}" -c Release --no-build
+      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${TTT_SLN}" -c Release --no-build --disable-build-servers -v:minimal
+      ;;
+    flood)
+      local test_dll="${FLOOD_DIR}/tests/ValheimFlood.Tests/bin/Release/net8.0/ValheimFlood.Tests.dll"
+      if [[ ! -f "${FLOOD_DLL}" || ! -f "${test_dll}" ]]; then
+        log "Release test outputs missing for ValheimFlood; building first..."
+        build_one flood
+      fi
+      log "Running ValheimFlood test suite (Release, --no-build)..."
+      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${FLOOD_TEST_CSPROJ}" -c Release --no-build --disable-build-servers -v:minimal
+      ;;
+    deathrun)
+      local test_dll="${DR_DIR}/tests/ValheimDeathrun.Tests/bin/Release/net8.0/ValheimDeathrun.Tests.dll"
+      if [[ ! -f "${DR_DLL}" || ! -f "${test_dll}" ]]; then
+        log "Release test outputs missing for ValheimDeathrun; building first..."
+        build_one deathrun
+      fi
+      log "Running ValheimDeathrun test suite (Release, --no-build)..."
+      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${DR_TEST_CSPROJ}" -c Release --no-build --disable-build-servers -v:minimal
       ;;
   esac
 }
@@ -305,7 +352,7 @@ cmd_test() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
         mod="$2"
         shift 2
         ;;
@@ -325,6 +372,12 @@ cmd_test() {
   fi
   if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
     test_one ttt
+  fi
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    test_one flood
+  fi
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    test_one deathrun
   fi
   log "All tests passed (--mod ${mod})."
 }
@@ -351,6 +404,22 @@ package_one() {
       log "Packaging ValheimTTT Thunderstore archive..."
       bash "${TTT_DIR}/scripts/package.sh"
       ;;
+    flood)
+      if [[ ! -f "${FLOOD_DLL}" ]]; then
+        log "ValheimFlood.dll not built yet; building Release first..."
+        build_one flood
+      fi
+      log "Packaging ValheimFlood Thunderstore archive (--verify-versions)..."
+      python3 "${FLOOD_DIR}/scripts/package-thunderstore.py" --verify-versions
+      ;;
+    deathrun)
+      if [[ ! -f "${DR_DLL}" ]]; then
+        log "ValheimDeathrun.dll not built yet; building Release first..."
+        build_one deathrun
+      fi
+      log "Packaging ValheimDeathrun Thunderstore archive (--verify-versions)..."
+      python3 "${DR_DIR}/scripts/package-thunderstore.py" --verify-versions
+      ;;
   esac
 }
 
@@ -359,7 +428,7 @@ cmd_package() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
         mod="$2"
         shift 2
         ;;
@@ -379,6 +448,12 @@ cmd_package() {
   fi
   if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
     package_one ttt
+  fi
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    package_one flood
+  fi
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    package_one deathrun
   fi
   log "Packaging complete (--mod ${mod})."
 }
@@ -422,6 +497,16 @@ publish_one_thunderstore() {
       mod_dir="${TTT_DIR}"
       mod_name="ValheimTTT"
       repo_slug="NickHarder/valheim-ttt"
+      ;;
+    flood)
+      mod_dir="${FLOOD_DIR}"
+      mod_name="ValheimFlood"
+      repo_slug="NickHarder/valheim-flood"
+      ;;
+    deathrun)
+      mod_dir="${DR_DIR}"
+      mod_name="ValheimDeathrun"
+      repo_slug="NickHarder/valheim-deathrun"
       ;;
   esac
 
@@ -508,7 +593,7 @@ cmd_publish_thunderstore() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
         mod="$2"
         shift 2
         ;;
@@ -538,6 +623,12 @@ cmd_publish_thunderstore() {
     if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
       echo "  gh secret set TCLI_AUTH_TOKEN -R NickHarder/valheim-ttt" >&2
     fi
+    if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+      echo "  gh secret set TCLI_AUTH_TOKEN -R NickHarder/valheim-flood" >&2
+    fi
+    if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+      echo "  gh secret set TCLI_AUTH_TOKEN -R NickHarder/valheim-deathrun" >&2
+    fi
     echo "" >&2
     echo "Or inspect package readiness offline with:" >&2
     echo "  ./scripts/party-mods.sh publish-thunderstore --mod ${mod} --dry-run" >&2
@@ -549,6 +640,12 @@ cmd_publish_thunderstore() {
   fi
   if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
     publish_one_thunderstore ttt "$dry_run"
+  fi
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    publish_one_thunderstore flood "$dry_run"
+  fi
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    publish_one_thunderstore deathrun "$dry_run"
   fi
 
   if [[ "$dry_run" -eq 1 ]]; then
@@ -621,7 +718,7 @@ cmd_launch_macos() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
         mod="$2"
         shift 2
         ;;
@@ -665,6 +762,12 @@ cmd_launch_macos() {
     fi
     if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
       build_one ttt
+    fi
+    if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+      build_one flood
+    fi
+    if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+      build_one deathrun
     fi
     refresh=1
   fi
@@ -744,6 +847,10 @@ cmd_launch_macos() {
   local ph_dest_dll="${ph_dest_dir}/ValheimPropHunt.dll"
   local ttt_dest_dir="${PROFILE_DIR}/BepInEx/plugins/ValheimTTT"
   local ttt_dest_dll="${ttt_dest_dir}/ValheimTTT.dll"
+  local flood_dest_dir="${PROFILE_DIR}/BepInEx/plugins/ValheimFlood"
+  local flood_dest_dll="${flood_dest_dir}/ValheimFlood.dll"
+  local dr_dest_dir="${PROFILE_DIR}/BepInEx/plugins/ValheimDeathrun"
+  local dr_dest_dll="${dr_dest_dir}/ValheimDeathrun.dll"
 
   if [[ "$mod" == "all" || "$mod" == "prophunt" ]]; then
     if ! stage_mod_dll "ValheimPropHunt" "${PH_DLL}" "${PH_DIR}/dist" "ValheimPropHunt-*.zip" "plugins/ValheimPropHunt/ValheimPropHunt.dll" "${ph_dest_dir}" "ValheimPropHunt.dll"; then
@@ -764,6 +871,28 @@ cmd_launch_macos() {
     if [[ -f "${ttt_dest_dll}" ]]; then
       rm -f "${ttt_dest_dll}"
       log "Removed ValheimTTT.dll from profile (--mod ${mod})."
+    fi
+  fi
+
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    if ! stage_mod_dll "ValheimFlood" "${FLOOD_DLL}" "${FLOOD_DIR}/dist" "ValheimFlood-*.zip" "plugins/ValheimFlood/ValheimFlood.dll" "${flood_dest_dir}" "ValheimFlood.dll"; then
+      warn "ValheimFlood.dll not found in build output or dist/. Run './scripts/party-mods.sh build --mod flood'."
+    fi
+  else
+    if [[ -f "${flood_dest_dll}" ]]; then
+      rm -f "${flood_dest_dll}"
+      log "Removed ValheimFlood.dll from profile (--mod ${mod})."
+    fi
+  fi
+
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    if ! stage_mod_dll "ValheimDeathrun" "${DR_DLL}" "${DR_DIR}/dist" "ValheimDeathrun-*.zip" "plugins/ValheimDeathrun/ValheimDeathrun.dll" "${dr_dest_dir}" "ValheimDeathrun.dll"; then
+      warn "ValheimDeathrun.dll not found in build output or dist/. Run './scripts/party-mods.sh build --mod deathrun'."
+    fi
+  else
+    if [[ -f "${dr_dest_dll}" ]]; then
+      rm -f "${dr_dest_dll}"
+      log "Removed ValheimDeathrun.dll from profile (--mod ${mod})."
     fi
   fi
 
@@ -890,13 +1019,39 @@ cmd_launch_macos() {
       print_status_line "ValheimTTT.dll" "EXCLUDED" "not loaded for --mod ${mod}"
     fi
 
+    if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+      if [[ -f "${flood_dest_dll}" ]]; then
+        print_status_line "ValheimFlood.dll" "OK" "${flood_dest_dll} (sha256:$(sha256_short "${flood_dest_dll}"))"
+      else
+        print_status_line "ValheimFlood.dll" "PENDING" "${flood_dest_dll}"
+      fi
+    else
+      print_status_line "ValheimFlood.dll" "EXCLUDED" "not loaded for --mod ${mod}"
+    fi
+
+    if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+      if [[ -f "${dr_dest_dll}" ]]; then
+        print_status_line "ValheimDeathrun.dll" "OK" "${dr_dest_dll} (sha256:$(sha256_short "${dr_dest_dll}"))"
+      else
+        print_status_line "ValheimDeathrun.dll" "PENDING" "${dr_dest_dll}"
+      fi
+    else
+      print_status_line "ValheimDeathrun.dll" "EXCLUDED" "not loaded for --mod ${mod}"
+    fi
+
     echo ""
     echo "In-Game Hotkeys:"
     if [[ "$mod" == "all" || "$mod" == "prophunt" ]]; then
-      echo "  [F4] Prop Hunt Menu  |  /ph practice hider  |  /ph start"
+      echo "  [F4] Prop Hunt Menu      |  /ph practice hider  |  /ph start"
     fi
     if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
-      echo "  [F6] ValheimTTT Menu |  Use a TTT_* world (or /ttt_enable) to start TTT"
+      echo "  [F6] ValheimTTT Menu     |  Use a TTT_* world (or /ttt_enable) to start TTT"
+    fi
+    if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+      echo "  [F7] ValheimFlood Menu   |  /flood practice  |  /flood start"
+    fi
+    if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+      echo "  [F8] ValheimDeathrun Menu |  /dr practice runner  |  /dr start"
     fi
     echo "========================================================================"
     exit 0
@@ -920,6 +1075,12 @@ cmd_launch_macos() {
   fi
   if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
     required+=("${ttt_dest_dll}")
+  fi
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    required+=("${flood_dest_dll}")
+  fi
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    required+=("${dr_dest_dll}")
   fi
 
   local req
@@ -967,7 +1128,7 @@ Enabled = true
 
 ## World activation guard:
 ##   TttWorldNamesOnly -> ONLY activates on worlds named TTT*, *TTT, *_TTT*, or *-TTT*
-##                        (Recommended for dual-mod dedicated servers hosting both Prop Hunt & TTT!)
+##                        (Recommended for multi-mod dedicated servers hosting Prop Hunt, TTT, Flood & Deathrun!)
 ##   TttWorldsOnly     -> Activates on all dedicated servers and TTT* listen-server worlds
 ##   DedicatedOnly     -> Activates on dedicated servers only
 ##   Always            -> Activates on every world
@@ -1024,6 +1185,116 @@ EOF
   log "Wrote starter Prop Hunt config -> ${cfg_path}"
 }
 
+write_flood_starter_config() {
+  local cfg_path="$1"
+  local force="$2"
+
+  if [[ -f "$cfg_path" && "$force" -eq 0 ]]; then
+    log "Keeping existing Flood config (pass --force to overwrite): ${cfg_path}"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$cfg_path")"
+  cat > "$cfg_path" <<'EOF'
+## Starter server configuration for ValheimFlood (com.nharder.valheimflood)
+## Staged by scripts/party-mods.sh — additional settings auto-populate on first server boot.
+
+[Hotkeys]
+
+## Toggle the ValheimFlood Host Menu modal (default: F7; zero overlap with PropHunt/TTT/Deathrun).
+MenuKey = F7
+
+## Toggle the Haldor Gold Build & Weapon Shop modal (default: N).
+ShopKey = N
+
+## Toggle the ValheimFlood match scoreboard overlay (default: O).
+ScoreboardKey = O
+
+## Trigger active utility: Basalt Bomb (Flood modes) or Deck Plank Repair (Drakkar Ship Wars) (default: P).
+UtilityKey = P
+
+[WorldSector]
+
+## Sky Basin center X coordinate in NW coexistence quadrant (default: -4096).
+BasinCenterX = -4096
+
+## Sky Basin floor Y elevation clearing dungeons and terrain (default: 5600).
+BasinFloorY = 5600
+
+## Sky Basin center Z coordinate in NW coexistence quadrant (default: 4096).
+BasinCenterZ = 4096
+
+[MatchDefaults]
+
+## Default ValheimFlood game mode selected in the Host Menu.
+DefaultMode = ClassicFlood
+
+## Default Sky Basin blueprint name (MeadhallBasin, DvergrAtoll, AshlandsCaldera).
+DefaultBasinName = MeadhallBasin
+
+[Server]
+
+## Automatically sweep orphaned vf_round_piece ZDOs in the NW sky sector after an unexpected crash.
+AutoCleanupOrphansOnBoot = true
+EOF
+  log "Wrote starter Flood config -> ${cfg_path}"
+}
+
+write_deathrun_starter_config() {
+  local cfg_path="$1"
+  local force="$2"
+
+  if [[ -f "$cfg_path" && "$force" -eq 0 ]]; then
+    log "Keeping existing Deathrun config (pass --force to overwrite): ${cfg_path}"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$cfg_path")"
+  cat > "$cfg_path" <<'EOF'
+## Starter server configuration for ValheimDeathrun (com.nharder.valheimdeathrun)
+## Staged by scripts/party-mods.sh — additional settings auto-populate on first server boot.
+
+[Controls]
+
+## Opens the ValheimDeathrun Host Setup & Live Balance Studio modal.
+MenuKey = F8
+
+## Toggles the Deathrun round scoreboard and Personal Best overlay.
+ScoreboardKey = F9
+
+## Context action key: Loki quick-fire trap lever, Runner grapple cast, Siege barricade repair, or Derby MelonBomb drop.
+ActionKey = L
+
+## Secondary context key: Spectator target cycle, Siege Undead class cycle, or Derby clutch BombLava basalt pad.
+SecondaryKey = Semicolon
+
+[SkyArena]
+
+## SE quadrant sky arena origin X coordinate (default 4096).
+CourseCenterX = 4096
+
+## SE quadrant sky arena origin Y altitude (default 5600).
+CourseAltitudeY = 5600
+
+## SE quadrant sky arena origin Z coordinate (default -4096).
+CourseCenterZ = -4096
+
+[Match]
+
+## Default game mode when starting a match without an explicit mode argument.
+DefaultGameMode = LokisGauntlet
+
+## Default embedded course blueprint for Loki's Gauntlet.
+DefaultCourseName = BifrostRun
+
+[Safety]
+
+## Persist pre-match player inventory/position snapshots to disk for automatic crash recovery on rejoin.
+EnableCrashRecoverySnapshots = true
+EOF
+  log "Wrote starter Deathrun config -> ${cfg_path}"
+}
+
 cmd_stage_server() {
   local mod="all"
   local target_dir=""
@@ -1032,7 +1303,7 @@ cmd_stage_server() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
         mod="$2"
         shift 2
         ;;
@@ -1108,6 +1379,22 @@ cmd_stage_server() {
     write_ttt_starter_config "${bepinex_dir}/config/com.valheimttt.mod.cfg" "$activation_mode" "$force"
   fi
 
+  # Stage Flood if selected.
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    if ! stage_mod_dll "ValheimFlood" "${FLOOD_DLL}" "${FLOOD_DIR}/dist" "ValheimFlood-*.zip" "plugins/ValheimFlood/ValheimFlood.dll" "${bepinex_dir}/plugins/ValheimFlood" "ValheimFlood.dll"; then
+      die "ValheimFlood.dll not found. Build first with: ./scripts/party-mods.sh build --mod flood"
+    fi
+    write_flood_starter_config "${bepinex_dir}/config/com.nharder.valheimflood.cfg" "$force"
+  fi
+
+  # Stage Deathrun if selected.
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    if ! stage_mod_dll "ValheimDeathrun" "${DR_DLL}" "${DR_DIR}/dist" "ValheimDeathrun-*.zip" "plugins/ValheimDeathrun/ValheimDeathrun.dll" "${bepinex_dir}/plugins/ValheimDeathrun" "ValheimDeathrun.dll"; then
+      die "ValheimDeathrun.dll not found. Build first with: ./scripts/party-mods.sh build --mod deathrun"
+    fi
+    write_deathrun_starter_config "${bepinex_dir}/config/com.nharder.valheimdeathrun.cfg" "$force"
+  fi
+
   echo ""
   echo "========================================================================"
   echo " Dedicated Server Staging Complete (--mod ${mod})"
@@ -1123,6 +1410,14 @@ cmd_stage_server() {
   if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
     echo "   - ValheimTTT      : ${bepinex_dir}/plugins/ValheimTTT/ValheimTTT.dll"
     echo "   - TTT cfg         : ${bepinex_dir}/config/com.valheimttt.mod.cfg"
+  fi
+  if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
+    echo "   - ValheimFlood    : ${bepinex_dir}/plugins/ValheimFlood/ValheimFlood.dll"
+    echo "   - Flood cfg       : ${bepinex_dir}/config/com.nharder.valheimflood.cfg"
+  fi
+  if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
+    echo "   - ValheimDeathrun : ${bepinex_dir}/plugins/ValheimDeathrun/ValheimDeathrun.dll"
+    echo "   - Deathrun cfg    : ${bepinex_dir}/config/com.nharder.valheimdeathrun.cfg"
   fi
   echo ""
   echo " IMPORTANT — Dedicated Server Launch Rules (DO NOT USE -crossplay):"
@@ -1149,13 +1444,15 @@ cmd_stage_server() {
   fi
   echo ""
   echo " Admin List:"
-  echo "   Add each host's SteamID64 (one per line) to adminlist.txt so /ph and /ttt_*"
-  echo "   commands work in-game."
+  echo "   Add each host's SteamID64 (one per line) to adminlist.txt so /ph, /ttt_*,"
+  echo "   /flood, and /dr commands work in-game."
   if [[ "$mod" == "all" ]]; then
     echo ""
-    echo " Dual-Mod Coexistence (WorldActivationMode = TttWorldNamesOnly):"
-    echo "   - On normal worlds (e.g. PartyWorld): TTT stays dormant; press [F4] or /ph for Prop Hunt."
-    echo "   - On TTT* worlds (e.g. TTT_Arena) or via /ttt_enable: ValheimTTT activates ([F6])."
+    echo " 4-Mod Coexistence (WorldActivationMode = TttWorldNamesOnly):"
+    echo "   - Prop Hunt : [F4] or /ph     (NE sky sector  4096, 5600,  4096)"
+    echo "   - TTT       : [F6] or /ttt_*  (SW sky sector -4096, 5600, -4096; activates on TTT* worlds or /ttt_enable)"
+    echo "   - Flood     : [F7] or /flood  (NW sky sector -4096, 5600,  4096)"
+    echo "   - Deathrun  : [F8] or /dr     (SE sky sector  4096, 5600, -4096)"
   fi
   echo "========================================================================"
 }

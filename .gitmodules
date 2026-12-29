@@ -8,3 +8,13 @@
 	url = https://github.com/NickHarder/valheim-ttt.git
 	branch = main
 	ignore = dirty
+[submodule "valheim-flood"]
+	path = valheim-flood
+	url = https://github.com/NickHarder/valheim-flood.git
+	branch = main
+	ignore = dirty
+[submodule "valheim-deathrun"]
+	path = valheim-deathrun
+	url = https://github.com/NickHarder/valheim-deathrun.git
+	branch = main
+	ignore = dirty

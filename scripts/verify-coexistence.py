@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """
-Dual-mod coexistence & Thunderstore release parity verifier for the
-Valheim Party Mods workspace (ValheimPropHunt + ValheimTTT).
+4-Mod coexistence & Thunderstore release parity verifier for the
+Valheim Party Mods workspace (ValheimPropHunt + ValheimTTT + ValheimFlood + ValheimDeathrun).
 
 Uses Python 3 standard library only.
 
 Checks:
-  1. Zero default hotkey collisions between Prop Hunt and TTT.
-  2. 2D (X, Z) sky-arena & holding-room spatial isolation.
-  3. Zero RPC / ZDO key collisions & shared AppDomain gamemode mutex.
-  4. Thunderstore archive integrity, dependency pins, and dual-staging parity.
+  1. Zero default hotkey collisions across all 4 mods (30 unique hotkeys).
+  2. 2D (X, Z) sky-arena & holding-room spatial isolation across all 4 quadrants.
+  3. Zero RPC / ZDO key collisions & 4-way shared AppDomain gamemode mutex.
+  4. 4-zip Thunderstore archive integrity, dependency pins, and 4-mod BepInEx staging parity.
 """
 
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -30,6 +31,8 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PH_DIR = ROOT_DIR / "valheim-prop-hunt"
 TTT_DIR = ROOT_DIR / "valheim-ttt"
+FLOOD_DIR = ROOT_DIR / "valheim-flood"
+DR_DIR = ROOT_DIR / "valheim-deathrun"
 
 PH_CONFIG_CS = PH_DIR / "src" / "ValheimPropHunt" / "Config" / "PropHuntConfig.cs"
 PH_STATE_CS = PH_DIR / "src" / "ValheimPropHunt" / "Core" / "PropHuntState.cs"
@@ -40,6 +43,14 @@ TTT_MODELS_CS = TTT_DIR / "src" / "ValheimTTT" / "Core" / "TttModels.cs"
 TTT_HOLDING_CS = TTT_DIR / "src" / "ValheimTTT" / "Spectator" / "HoldingRoomManager.cs"
 TTT_GATE_CS = TTT_DIR / "src" / "ValheimTTT" / "Config" / "TttSessionGate.cs"
 TTT_SRC_DIR = TTT_DIR / "src" / "ValheimTTT"
+
+FLOOD_CONFIG_CS = FLOOD_DIR / "src" / "ValheimFlood" / "Config" / "FloodConfig.cs"
+FLOOD_ENUMS_CS = FLOOD_DIR / "src" / "ValheimFlood" / "Core" / "FloodEnums.cs"
+FLOOD_SRC_DIR = FLOOD_DIR / "src" / "ValheimFlood"
+
+DR_CONFIG_CS = DR_DIR / "src" / "ValheimDeathrun" / "Config" / "DeathrunConfig.cs"
+DR_ENUMS_CS = DR_DIR / "src" / "ValheimDeathrun" / "Core" / "DeathrunEnums.cs"
+DR_SRC_DIR = DR_DIR / "src" / "ValheimDeathrun"
 
 PH_HOTKEY_NAMES = (
     "MenuKey",
@@ -69,16 +80,47 @@ TTT_HOTKEY_NAMES = (
     "CalloutWheelKey",
 )
 
+FLOOD_HOTKEY_NAMES = (
+    "MenuKey",
+    "ShopKey",
+    "ScoreboardKey",
+    "UtilityKey",
+)
+
+DR_HOTKEY_NAMES = (
+    "MenuKey",
+    "ScoreboardKey",
+    "ActionKey",
+    "SecondaryKey",
+)
+
+EXPECTED_TOTAL_UNIQUE_HOTKEYS = 30
+
 EXPECTED_MUTEX_KEY = "ValheimPartyMods.ActiveGamemode"
-EXPECTED_PH_MUTEX_TOKEN = "PropHunt"
-EXPECTED_TTT_MUTEX_TOKEN = "TTT"
+EXPECTED_MUTEX_TOKENS = {
+    "PropHunt": "PropHunt",
+    "TTT": "TTT",
+    "Flood": "Flood",
+    "Deathrun": "Deathrun",
+}
 
 REQUIRED_DEPS = (
     "denikson-BepInExPack_Valheim-5.4.2360",
     "ValheimModding-Jotunn-2.30.3",
 )
 
+ARCHIVE_SPECS = (
+    ("ValheimPropHunt", PH_DIR, "ValheimPropHunt", "plugins/ValheimPropHunt/ValheimPropHunt.dll", "ValheimPropHunt/ValheimPropHunt.dll"),
+    ("ValheimTTT", TTT_DIR, "ValheimTTT", "plugins/ValheimTTT.dll", "ValheimTTT/ValheimTTT.dll"),
+    ("ValheimFlood", FLOOD_DIR, "ValheimFlood", "plugins/ValheimFlood/ValheimFlood.dll", "ValheimFlood/ValheimFlood.dll"),
+    ("ValheimDeathrun", DR_DIR, "ValheimDeathrun", "plugins/ValheimDeathrun/ValheimDeathrun.dll", "ValheimDeathrun/ValheimDeathrun.dll"),
+)
+
 ZONE_SIZE_METERS = 64.0
+MIN_ARENA_PAIR_DISTANCE_M = 8192.0
+MIN_ARENA_ORIGIN_DISTANCE_M = 5000.0
+MAX_ORIGIN_DISTANCE_M = 9500.0
+MIN_HOLDING_DISTANCE_M = 1024.0
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -104,17 +146,17 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def parse_ph_hotkeys(source: str) -> Tuple[Dict[str, str], List[str]]:
+def parse_keycode_bindings(source: str, hotkey_names: Sequence[str], label: str) -> Tuple[Dict[str, str], List[str]]:
     found: Dict[str, str] = {}
     errors: List[str] = []
-    for name in PH_HOTKEY_NAMES:
+    for name in hotkey_names:
         pattern = re.compile(
             rf"\b{re.escape(name)}\s*=\s*config\.Bind\([^;]*?(?:UnityEngine\.)?KeyCode\.([A-Za-z0-9_]+)",
             re.DOTALL,
         )
         match = pattern.search(source)
         if not match:
-            errors.append(f"PropHuntConfig.cs: could not parse default KeyCode for {name}")
+            errors.append(f"{label}: could not parse default KeyCode for {name}")
         else:
             found[name] = normalize_keycode(match.group(1))
     return found, errors
@@ -141,62 +183,83 @@ def check_hotkeys() -> CheckResult:
     errors: List[str] = []
     details: List[str] = []
 
-    if not PH_CONFIG_CS.is_file():
-        return CheckResult("Check 1: Default Hotkey Isolation", False, "Missing PropHuntConfig.cs", errors=[str(PH_CONFIG_CS)])
-    if not TTT_CONFIG_CS.is_file():
-        return CheckResult("Check 1: Default Hotkey Isolation", False, "Missing TttConfig.cs", errors=[str(TTT_CONFIG_CS)])
+    config_files = (
+        ("PropHuntConfig.cs", PH_CONFIG_CS),
+        ("TttConfig.cs", TTT_CONFIG_CS),
+        ("FloodConfig.cs", FLOOD_CONFIG_CS),
+        ("DeathrunConfig.cs", DR_CONFIG_CS),
+    )
+    missing = [str(path) for _, path in config_files if not path.is_file()]
+    if missing:
+        return CheckResult(
+            "Check 1: Default Hotkey Isolation",
+            False,
+            f"Missing {len(missing)} config file(s)",
+            errors=[f"Missing config file: {p}" for p in missing],
+        )
 
-    ph_keys, ph_errs = parse_ph_hotkeys(read_text(PH_CONFIG_CS))
+    ph_keys, ph_errs = parse_keycode_bindings(read_text(PH_CONFIG_CS), PH_HOTKEY_NAMES, "PropHuntConfig.cs")
     ttt_keys, ttt_errs = parse_ttt_hotkeys(read_text(TTT_CONFIG_CS))
+    flood_keys, flood_errs = parse_keycode_bindings(read_text(FLOOD_CONFIG_CS), FLOOD_HOTKEY_NAMES, "FloodConfig.cs")
+    dr_keys, dr_errs = parse_keycode_bindings(read_text(DR_CONFIG_CS), DR_HOTKEY_NAMES, "DeathrunConfig.cs")
     errors.extend(ph_errs)
     errors.extend(ttt_errs)
+    errors.extend(flood_errs)
+    errors.extend(dr_errs)
 
-    ph_by_key: Dict[str, List[str]] = {}
-    for binding, key in ph_keys.items():
-        ph_by_key.setdefault(key, []).append(binding)
+    mod_key_maps: List[Tuple[str, Dict[str, str]]] = [
+        ("ValheimPropHunt", ph_keys),
+        ("ValheimTTT", ttt_keys),
+        ("ValheimFlood", flood_keys),
+        ("ValheimDeathrun", dr_keys),
+    ]
 
-    ttt_by_key: Dict[str, List[str]] = {}
-    for binding, key in ttt_keys.items():
-        ttt_by_key.setdefault(key, []).append(binding)
+    by_mod_key: Dict[str, Dict[str, List[str]]] = {}
+    for mod_name, bindings in mod_key_maps:
+        key_map: Dict[str, List[str]] = {}
+        for binding_name, key in bindings.items():
+            key_map.setdefault(key, []).append(binding_name)
+        by_mod_key[mod_name] = key_map
 
-    ph_list = ", ".join(f"{k}={v}" for k, v in ph_keys.items())
-    ttt_list = ", ".join(f"{k}={v}" for k, v in ttt_keys.items())
-    details.append(f"Prop Hunt ({len(ph_keys)}): {ph_list}")
-    details.append(f"ValheimTTT ({len(ttt_keys)}): {ttt_list}")
+        formatted = ", ".join(f"{k}={v}" for k, v in bindings.items())
+        details.append(f"{mod_name} ({len(bindings)}): {formatted}")
 
-    for key, bindings in sorted(ph_by_key.items()):
-        if len(bindings) > 1:
-            errors.append(f"Prop Hunt internal hotkey collision on '{key}': {', '.join(bindings)}")
+        for key, bound_names in sorted(key_map.items()):
+            if len(bound_names) > 1:
+                errors.append(f"{mod_name} internal hotkey collision on '{key}': {', '.join(bound_names)}")
 
-    for key, bindings in sorted(ttt_by_key.items()):
-        if len(bindings) > 1:
-            errors.append(f"ValheimTTT internal hotkey collision on '{key}': {', '.join(bindings)}")
-
-    overlap = sorted(set(ph_by_key.keys()) & set(ttt_by_key.keys()))
-    if overlap:
+    for (mod_a, _), (mod_b, _) in itertools.combinations(mod_key_maps, 2):
+        overlap = sorted(set(by_mod_key[mod_a].keys()) & set(by_mod_key[mod_b].keys()))
         for key in overlap:
             errors.append(
-                f"Cross-mod hotkey collision on '{key}': PropHunt({', '.join(ph_by_key[key])}) vs TTT({', '.join(ttt_by_key[key])})"
+                f"Cross-mod hotkey collision on '{key}': "
+                f"{mod_a}({', '.join(by_mod_key[mod_a][key])}) vs "
+                f"{mod_b}({', '.join(by_mod_key[mod_b][key])})"
             )
+
+    all_unique_keys: Set[str] = set()
+    for key_map in by_mod_key.values():
+        all_unique_keys.update(key_map.keys())
+
+    total_unique = len(all_unique_keys)
+    details.append(
+        f"Total unique default hotkeys: {total_unique} "
+        f"({len(ph_keys)} PH + {len(ttt_keys)} TTT + {len(flood_keys)} Flood + {len(dr_keys)} Deathrun)"
+    )
+
+    if total_unique != EXPECTED_TOTAL_UNIQUE_HOTKEYS:
+        errors.append(
+            f"Expected exactly {EXPECTED_TOTAL_UNIQUE_HOTKEYS} unique default hotkeys across 4 mods, got {total_unique}"
+        )
 
     passed = len(errors) == 0
     summary = (
-        f"0 collisions ({len(ph_keys)} PH keys vs {len(ttt_keys)} TTT keys)"
+        f"0 collisions ({total_unique} unique: {len(ph_keys)} PH + {len(ttt_keys)} TTT + "
+        f"{len(flood_keys)} Flood + {len(dr_keys)} DR)"
         if passed
         else f"{len(errors)} hotkey error(s) detected"
     )
     return CheckResult("Check 1: Default Hotkey Isolation", passed, summary, details=details, errors=errors)
-
-
-def parse_bound_float(source: str, field_name: str, label: str) -> Tuple[Optional[float], Optional[str]]:
-    pattern = re.compile(
-        rf'\b{re.escape(field_name)}\s*=\s*(?:Register\()?\s*config\.Bind\(\s*"[^"]+"\s*,\s*"{re.escape(field_name)}"\s*,\s*([+-]?\d+(?:\.\d+)?)f?',
-        re.DOTALL,
-    )
-    match = pattern.search(source)
-    if not match:
-        return None, f"{label}: could not parse float default for {field_name}"
-    return float(match.group(1)), None
 
 
 def parse_const_float(source: str, const_name: str, label: str) -> Tuple[Optional[float], Optional[str]]:
@@ -209,98 +272,194 @@ def parse_const_float(source: str, const_name: str, label: str) -> Tuple[Optiona
     return float(match.group(1)), None
 
 
+def parse_bound_float(
+    source: str,
+    field_name: str,
+    label: str,
+    const_sources: Optional[Sequence[Tuple[str, str]]] = None,
+) -> Tuple[Optional[float], Optional[str]]:
+    pattern = re.compile(
+        rf'\b{re.escape(field_name)}\s*=\s*(?:Register\()?\s*config\.Bind\(\s*"[^"]+"\s*,\s*"{re.escape(field_name)}"\s*,\s*([^,\)\n]+)',
+        re.DOTALL,
+    )
+    match = pattern.search(source)
+    if not match:
+        return None, f"{label}: could not parse float default for {field_name}"
+
+    raw_expr = match.group(1).strip()
+    num_match = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)f?", raw_expr)
+    if num_match:
+        return float(num_match.group(1)), None
+
+    ident_match = re.fullmatch(r"(?:[A-Za-z_][A-Za-z0-9_]*\.)*([A-Za-z_][A-Za-z0-9_]*)", raw_expr)
+    if ident_match and const_sources:
+        const_name = ident_match.group(1)
+        for const_label, const_src in const_sources:
+            val, err = parse_const_float(const_src, const_name, const_label)
+            if err is None and val is not None:
+                return val, None
+        return None, f"{label}: could not resolve constant identifier '{raw_expr}' for {field_name}"
+
+    return None, f"{label}: unsupported float default expression '{raw_expr}' for {field_name}"
+
+
 def check_spatial_isolation() -> CheckResult:
     errors: List[str] = []
     details: List[str] = []
 
-    for required in (PH_CONFIG_CS, TTT_CONFIG_CS, TTT_MODELS_CS, TTT_HOLDING_CS):
-        if not required.is_file():
-            return CheckResult("Check 2: 2D Spatial Isolation", False, f"Missing {required.name}", errors=[str(required)])
+    required_files = (
+        PH_CONFIG_CS,
+        TTT_CONFIG_CS,
+        TTT_MODELS_CS,
+        TTT_HOLDING_CS,
+        FLOOD_CONFIG_CS,
+        FLOOD_ENUMS_CS,
+        DR_CONFIG_CS,
+        DR_ENUMS_CS,
+    )
+    missing = [str(p) for p in required_files if not p.is_file()]
+    if missing:
+        return CheckResult(
+            "Check 2: 2D Spatial Isolation",
+            False,
+            f"Missing {len(missing)} required spatial source file(s)",
+            errors=[f"Missing file: {p}" for p in missing],
+        )
 
     ph_src = read_text(PH_CONFIG_CS)
     ttt_src = read_text(TTT_CONFIG_CS)
     ttt_models_src = read_text(TTT_MODELS_CS)
     ttt_holding_src = read_text(TTT_HOLDING_CS)
+    flood_cfg_src = read_text(FLOOD_CONFIG_CS)
+    flood_enums_src = read_text(FLOOD_ENUMS_CS)
+    dr_cfg_src = read_text(DR_CONFIG_CS)
+    dr_enums_src = read_text(DR_ENUMS_CS)
 
-    ph_x, e = parse_bound_float(ph_src, "ArenaCenterX", "PropHuntConfig.cs")
-    if e:
-        errors.append(e)
-    ph_y, e = parse_bound_float(ph_src, "ArenaAltitudeY", "PropHuntConfig.cs")
-    if e:
-        errors.append(e)
-    ph_z, e = parse_bound_float(ph_src, "ArenaCenterZ", "PropHuntConfig.cs")
-    if e:
-        errors.append(e)
+    def _collect(val_err: Tuple[Optional[float], Optional[str]]) -> Optional[float]:
+        val, err = val_err
+        if err:
+            errors.append(err)
+        return val
 
-    ttt_x, e = parse_bound_float(ttt_src, "ArenaCenterX", "TttConfig.cs")
-    if e:
-        errors.append(e)
-    ttt_y, e = parse_bound_float(ttt_src, "ArenaElevationY", "TttConfig.cs")
-    if e:
-        errors.append(e)
-    ttt_z, e = parse_bound_float(ttt_src, "ArenaCenterZ", "TttConfig.cs")
-    if e:
-        errors.append(e)
+    ph_x = _collect(parse_bound_float(ph_src, "ArenaCenterX", "PropHuntConfig.cs"))
+    ph_y = _collect(parse_bound_float(ph_src, "ArenaAltitudeY", "PropHuntConfig.cs"))
+    ph_z = _collect(parse_bound_float(ph_src, "ArenaCenterZ", "PropHuntConfig.cs"))
 
-    hold_off_x, e = parse_const_float(ttt_models_src, "HoldingRoomOffsetX", "TttModels.cs")
-    if e:
-        errors.append(e)
-    hold_off_z, e = parse_const_float(ttt_models_src, "HoldingRoomOffsetZ", "TttModels.cs")
-    if e:
-        errors.append(e)
+    ttt_x = _collect(parse_bound_float(ttt_src, "ArenaCenterX", "TttConfig.cs"))
+    ttt_y = _collect(parse_bound_float(ttt_src, "ArenaElevationY", "TttConfig.cs"))
+    ttt_z = _collect(parse_bound_float(ttt_src, "ArenaCenterZ", "TttConfig.cs"))
+
+    flood_consts = (("FloodEnums.cs", flood_enums_src),)
+    flood_x = _collect(parse_bound_float(flood_cfg_src, "BasinCenterX", "FloodConfig.cs", flood_consts))
+    flood_y = _collect(parse_bound_float(flood_cfg_src, "BasinFloorY", "FloodConfig.cs", flood_consts))
+    flood_z = _collect(parse_bound_float(flood_cfg_src, "BasinCenterZ", "FloodConfig.cs", flood_consts))
+
+    dr_consts = (("DeathrunEnums.cs", dr_enums_src),)
+    dr_x = _collect(parse_bound_float(dr_cfg_src, "CourseCenterX", "DeathrunConfig.cs", dr_consts))
+    dr_y = _collect(parse_bound_float(dr_cfg_src, "CourseAltitudeY", "DeathrunConfig.cs", dr_consts))
+    dr_z = _collect(parse_bound_float(dr_cfg_src, "CourseCenterZ", "DeathrunConfig.cs", dr_consts))
+
+    hold_off_x = _collect(parse_const_float(ttt_models_src, "HoldingRoomOffsetX", "TttModels.cs"))
+    hold_y = _collect(parse_const_float(ttt_models_src, "HoldingRoomY", "TttModels.cs"))
+    hold_off_z = _collect(parse_const_float(ttt_models_src, "HoldingRoomOffsetZ", "TttModels.cs"))
 
     if "HoldingRoomOffsetX" not in ttt_holding_src or "HoldingRoomOffsetZ" not in ttt_holding_src:
         errors.append("HoldingRoomManager.cs does not reference HoldingRoomOffsetX/HoldingRoomOffsetZ")
 
-    if errors or None in (ph_x, ph_y, ph_z, ttt_x, ttt_y, ttt_z, hold_off_x, hold_off_z):
+    ocean_min_x = _collect(parse_const_float(flood_enums_src, "OceanScanMinX", "FloodEnums.cs"))
+    ocean_max_x = _collect(parse_const_float(flood_enums_src, "OceanScanMaxX", "FloodEnums.cs"))
+    ocean_min_z = _collect(parse_const_float(flood_enums_src, "OceanScanMinZ", "FloodEnums.cs"))
+    ocean_max_z = _collect(parse_const_float(flood_enums_src, "OceanScanMaxZ", "FloodEnums.cs"))
+
+    coords = (
+        ph_x, ph_y, ph_z,
+        ttt_x, ttt_y, ttt_z,
+        flood_x, flood_y, flood_z,
+        dr_x, dr_y, dr_z,
+        hold_off_x, hold_y, hold_off_z,
+    )
+    if errors or any(v is None for v in coords):
         return CheckResult("Check 2: 2D Spatial Isolation", False, "Failed to parse spatial coordinates", errors=errors)
 
     assert ph_x is not None and ph_y is not None and ph_z is not None
     assert ttt_x is not None and ttt_y is not None and ttt_z is not None
-    assert hold_off_x is not None and hold_off_z is not None
+    assert flood_x is not None and flood_y is not None and flood_z is not None
+    assert dr_x is not None and dr_y is not None and dr_z is not None
+    assert hold_off_x is not None and hold_y is not None and hold_off_z is not None
 
     hold_x = ttt_x + hold_off_x
     hold_z = ttt_z + hold_off_z
 
-    dist_ph_ttt = math.hypot(ph_x - ttt_x, ph_z - ttt_z)
-    dist_ph_origin = math.hypot(ph_x, ph_z)
-    dist_ttt_origin = math.hypot(ttt_x, ttt_z)
-    dist_hold_ph = math.hypot(hold_x - ph_x, hold_z - ph_z)
-    dist_hold_ttt = math.hypot(hold_x - ttt_x, hold_z - ttt_z)
+    arenas: List[Tuple[str, str, float, float, float]] = [
+        ("PropHunt", "NE", ph_x, ph_y, ph_z),
+        ("TTT", "SW", ttt_x, ttt_y, ttt_z),
+        ("Flood", "NW", flood_x, flood_y, flood_z),
+        ("Deathrun", "SE", dr_x, dr_y, dr_z),
+    ]
+
+    for label, quad, ax, ay, az in arenas:
+        origin_dist = math.hypot(ax, az)
+        details.append(
+            f"{label:<10} ({quad}): ({ax:7.1f}, Y={ay:6.1f}, {az:7.1f}) | "
+            f"origin dist={origin_dist:.1f}m ({origin_dist / ZONE_SIZE_METERS:.1f} zones)"
+        )
+        if origin_dist < MIN_ARENA_ORIGIN_DISTANCE_M or origin_dist >= MAX_ORIGIN_DISTANCE_M:
+            errors.append(
+                f"{label} arena radial distance {origin_dist:.1f}m outside "
+                f"[{MIN_ARENA_ORIGIN_DISTANCE_M:.1f}m, {MAX_ORIGIN_DISTANCE_M:.1f}m)"
+            )
+
+    # Verify Flood deep-ocean scan bounds remain strictly inside NW quadrant (X < 0, Z > 0)
+    if None not in (ocean_min_x, ocean_max_x, ocean_min_z, ocean_max_z):
+        assert ocean_min_x is not None and ocean_max_x is not None
+        assert ocean_min_z is not None and ocean_max_z is not None
+        details.append(
+            f"Flood Ocean (NW): X=[{ocean_min_x:.0f}, {ocean_max_x:.0f}], Z=[{ocean_min_z:.0f}, {ocean_max_z:.0f}]"
+        )
+        if not (ocean_min_x < ocean_max_x < 0.0 and 0.0 < ocean_min_z < ocean_max_z):
+            errors.append(
+                f"Flood deep-ocean scanner bounds X=[{ocean_min_x}, {ocean_max_x}], "
+                f"Z=[{ocean_min_z}, {ocean_max_z}] are not strictly inside NW quadrant (X < 0, Z > 0)"
+            )
+
     dist_hold_origin = math.hypot(hold_x, hold_z)
+    details.append(
+        f"{'TTT Hold':<10} (NE): ({hold_x:7.1f}, Y={hold_y:6.1f}, {hold_z:7.1f}) | "
+        f"origin dist={dist_hold_origin:.1f}m ({dist_hold_origin / ZONE_SIZE_METERS:.1f} zones)"
+    )
+    if dist_hold_origin >= MAX_ORIGIN_DISTANCE_M:
+        errors.append(
+            f"TTT holding room radial distance {dist_hold_origin:.1f}m is >= {MAX_ORIGIN_DISTANCE_M:.1f}m"
+        )
 
-    details.append(
-        f"Prop Hunt Arena : ({ph_x:.1f}, Y={ph_y:.1f}, {ph_z:.1f}) | origin dist={dist_ph_origin:.1f}m ({dist_ph_origin / ZONE_SIZE_METERS:.1f} zones)"
-    )
-    details.append(
-        f"ValheimTTT Arena: ({ttt_x:.1f}, Y={ttt_y:.1f}, {ttt_z:.1f}) | origin dist={dist_ttt_origin:.1f}m ({dist_ttt_origin / ZONE_SIZE_METERS:.1f} zones)"
-    )
-    details.append(
-        f"TTT Holding Room: ({hold_x:.1f}, {hold_z:.1f}) | origin dist={dist_hold_origin:.1f}m ({dist_hold_origin / ZONE_SIZE_METERS:.1f} zones)"
-    )
-    details.append(
-        f"Separations (2D): PH<->TTT={dist_ph_ttt:.1f}m ({dist_ph_ttt / ZONE_SIZE_METERS:.1f}z), "
-        f"Hold<->PH={dist_hold_ph:.1f}m ({dist_hold_ph / ZONE_SIZE_METERS:.1f}z), "
-        f"Hold<->TTT={dist_hold_ttt:.1f}m ({dist_hold_ttt / ZONE_SIZE_METERS:.1f}z)"
-    )
+    pair_parts: List[str] = []
+    min_pair_dist = float("inf")
+    for (name_a, _, ax, _, az), (name_b, _, bx, _, bz) in itertools.combinations(arenas, 2):
+        dist = math.hypot(ax - bx, az - bz)
+        min_pair_dist = min(min_pair_dist, dist)
+        pair_parts.append(f"{name_a}<->{name_b}={dist:.1f}m ({dist / ZONE_SIZE_METERS:.1f}z)")
+        if dist < MIN_ARENA_PAIR_DISTANCE_M:
+            errors.append(
+                f"2D {name_a}<->{name_b} arena distance {dist:.1f}m is < {MIN_ARENA_PAIR_DISTANCE_M:.1f}m (128.0 zones)"
+            )
+    details.append("Primary 2D separations (6 pairs): " + ", ".join(pair_parts))
 
-    if dist_ph_ttt < 4096.0:
-        errors.append(f"2D PH<->TTT arena distance {dist_ph_ttt:.1f}m is < 4096.0m (64 zones)")
-    if dist_ph_origin < 2048.0 or dist_ph_origin >= 9500.0:
-        errors.append(f"Prop Hunt center radial distance {dist_ph_origin:.1f}m outside [2048.0m, 9500.0m)")
-    if dist_ttt_origin < 2048.0 or dist_ttt_origin >= 9500.0:
-        errors.append(f"TTT center radial distance {dist_ttt_origin:.1f}m outside [2048.0m, 9500.0m)")
-    if dist_hold_ph < 1024.0:
-        errors.append(f"TTT holding room <-> PH arena distance {dist_hold_ph:.1f}m is < 1024.0m (16 zones)")
-    if dist_hold_ttt < 1024.0:
-        errors.append(f"TTT holding room <-> TTT arena distance {dist_hold_ttt:.1f}m is < 1024.0m (16 zones)")
-    if dist_hold_origin >= 9500.0:
-        errors.append(f"TTT holding room radial distance {dist_hold_origin:.1f}m is >= 9500.0m")
+    hold_parts: List[str] = []
+    min_hold_dist = float("inf")
+    for name_a, _, ax, _, az in arenas:
+        dist = math.hypot(hold_x - ax, hold_z - az)
+        min_hold_dist = min(min_hold_dist, dist)
+        hold_parts.append(f"Hold<->{name_a}={dist:.1f}m ({dist / ZONE_SIZE_METERS:.1f}z)")
+        if dist < MIN_HOLDING_DISTANCE_M:
+            errors.append(
+                f"TTT holding room <-> {name_a} arena distance {dist:.1f}m is < {MIN_HOLDING_DISTANCE_M:.1f}m (16.0 zones)"
+            )
+    details.append("Holding Room 2D separations (4 arenas): " + ", ".join(hold_parts))
 
     passed = len(errors) == 0
     summary = (
-        f"PH<->TTT {dist_ph_ttt:.0f}m ({dist_ph_ttt / ZONE_SIZE_METERS:.0f}z), "
-        f"Hold<->PH {dist_hold_ph:.0f}m, Hold<->TTT {dist_hold_ttt:.0f}m"
+        f"4 quadrants min pair {min_pair_dist:.0f}m ({min_pair_dist / ZONE_SIZE_METERS:.0f}z), "
+        f"min Hold sep {min_hold_dist:.0f}m ({min_hold_dist / ZONE_SIZE_METERS:.1f}z)"
         if passed
         else f"{len(errors)} spatial isolation violation(s)"
     )
@@ -337,102 +496,135 @@ def extract_class_block(source: str, class_name: str) -> str:
     return ""
 
 
+def extract_mod_rpcs_and_zdos(
+    src_dir: Path,
+    rpc_prefix: str,
+    zdo_prefix: str,
+    rpc_class_name: Optional[str] = None,
+    zdo_class_name: Optional[str] = None,
+) -> Tuple[Set[str], Set[str]]:
+    rpcs: Set[str] = set()
+    zdos: Set[str] = set()
+
+    rpc_call_re = re.compile(rf'(?:AddRPC|Register(?:<[^>]+>)?)\s*\(\s*"({re.escape(rpc_prefix)}[A-Za-z0-9_]+)"')
+    zdo_hash_re = re.compile(rf'"({re.escape(zdo_prefix)}[A-Za-z0-9_]+)"\s*\.\s*GetStableHashCode\s*\(')
+    rpc_const_re = re.compile(rf'const\s+string\s+\w+\s*=\s*"({re.escape(rpc_prefix)}[A-Za-z0-9_]+)"')
+    zdo_const_re = re.compile(rf'const\s+string\s+\w+\s*=\s*"({re.escape(zdo_prefix)}[A-Za-z0-9_]+)"')
+
+    for cs in iter_cs_files(src_dir):
+        text = read_text(cs)
+        rpcs.update(rpc_call_re.findall(text))
+        zdos.update(zdo_hash_re.findall(text))
+
+        if rpc_class_name:
+            rpc_block = extract_class_block(text, rpc_class_name)
+            if rpc_block:
+                rpcs.update(rpc_const_re.findall(rpc_block))
+
+        if zdo_class_name:
+            zdo_block = extract_class_block(text, zdo_class_name)
+            if zdo_block:
+                zdos.update(zdo_const_re.findall(zdo_block))
+
+    return rpcs, zdos
+
+
 def check_rpcs_zdos_mutex() -> CheckResult:
     errors: List[str] = []
     details: List[str] = []
 
-    ph_rpcs: Set[str] = set()
-    ph_zdos: Set[str] = set()
-    ttt_rpcs: Set[str] = set()
-    ttt_zdos: Set[str] = set()
-
-    ph_rpc_re = re.compile(r'(?:AddRPC|Register(?:<[^>]+>)?)\s*\(\s*"(PH_[A-Za-z0-9_]+)"')
-    ph_zdo_re = re.compile(r'"(ph_[A-Za-z0-9_]+)"\s*\.\s*GetStableHashCode\s*\(')
-
-    for cs in iter_cs_files(PH_SRC_DIR):
-        text = read_text(cs)
-        ph_rpcs.update(ph_rpc_re.findall(text))
-        ph_zdos.update(ph_zdo_re.findall(text))
-
-    ttt_rpc_call_re = re.compile(r'(?:AddRPC|Register(?:<[^>]+>)?)\s*\(\s*"(TTT_[A-Za-z0-9_]+)"')
-    ttt_zdo_hash_re = re.compile(r'"(ttt_[A-Za-z0-9_]+)"\s*\.\s*GetStableHashCode\s*\(')
-
-    for cs in iter_cs_files(TTT_SRC_DIR):
-        text = read_text(cs)
-        ttt_rpcs.update(ttt_rpc_call_re.findall(text))
-        ttt_zdos.update(ttt_zdo_hash_re.findall(text))
-
-        rpc_class = extract_class_block(text, "TttRpcNames")
-        if rpc_class:
-            ttt_rpcs.update(re.findall(r'const\s+string\s+\w+\s*=\s*"(TTT_[A-Za-z0-9_]+)"', rpc_class))
-
-        zdo_class = extract_class_block(text, "TttZdoKeys")
-        if zdo_class:
-            ttt_zdos.update(re.findall(r'const\s+string\s+\w+\s*=\s*"(ttt_[A-Za-z0-9_]+)"', zdo_class))
-
-    if not ph_rpcs:
-        errors.append("No PH_* RPC names extracted from valheim-prop-hunt/src/ValheimPropHunt/")
-    if not ttt_rpcs:
-        errors.append("No TTT_* RPC names extracted from valheim-ttt/src/ValheimTTT/")
-    if not ph_zdos:
-        errors.append("No ph_* ZDO keys extracted from valheim-prop-hunt/src/ValheimPropHunt/")
-    if not ttt_zdos:
-        errors.append("No ttt_* ZDO keys extracted from valheim-ttt/src/ValheimTTT/")
-
-    rpc_overlap = {x.lower() for x in ph_rpcs} & {x.lower() for x in ttt_rpcs}
-    zdo_overlap = {x.lower() for x in ph_zdos} & {x.lower() for x in ttt_zdos}
-
-    if rpc_overlap:
-        errors.append(f"RPC name collision(s) detected: {', '.join(sorted(rpc_overlap))}")
-    if zdo_overlap:
-        errors.append(f"ZDO key collision(s) detected: {', '.join(sorted(zdo_overlap))}")
-
-    # Shared AppDomain mutex verification
-    ph_mutex_key = ph_mutex_token = None
-    ttt_mutex_key = ttt_mutex_token = None
-
-    if PH_STATE_CS.is_file():
-        ph_state_src = read_text(PH_STATE_CS)
-        m_key = re.search(r'CrossModActiveGamemodeKey\s*=\s*"([^"]+)"', ph_state_src)
-        m_tok = re.search(r'CrossModPropHuntToken\s*=\s*"([^"]+)"', ph_state_src)
-        ph_mutex_key = m_key.group(1) if m_key else None
-        ph_mutex_token = m_tok.group(1) if m_tok else None
-        if "AppDomain.CurrentDomain.SetData" not in ph_state_src or "AppDomain.CurrentDomain.GetData" not in ph_state_src:
-            errors.append("PropHuntState.cs does not use AppDomain.CurrentDomain GetData/SetData")
-    else:
-        errors.append(f"Missing {PH_STATE_CS}")
-
-    if TTT_GATE_CS.is_file():
-        ttt_gate_src = read_text(TTT_GATE_CS)
-        m_key = re.search(r'CrossModAppDomainKey\s*=\s*"([^"]+)"', ttt_gate_src)
-        m_tok = re.search(r'CrossModGamemodeId\s*=\s*"([^"]+)"', ttt_gate_src)
-        ttt_mutex_key = m_key.group(1) if m_key else None
-        ttt_mutex_token = m_tok.group(1) if m_tok else None
-        if "AppDomain.CurrentDomain.SetData" not in ttt_gate_src or "AppDomain.CurrentDomain.GetData" not in ttt_gate_src:
-            errors.append("TttSessionGate.cs does not use AppDomain.CurrentDomain GetData/SetData")
-    else:
-        errors.append(f"Missing {TTT_GATE_CS}")
-
-    if ph_mutex_key != EXPECTED_MUTEX_KEY:
-        errors.append(f"PropHunt mutex key mismatch: got {ph_mutex_key!r}, expected {EXPECTED_MUTEX_KEY!r}")
-    if ttt_mutex_key != EXPECTED_MUTEX_KEY:
-        errors.append(f"TTT mutex key mismatch: got {ttt_mutex_key!r}, expected {EXPECTED_MUTEX_KEY!r}")
-    if ph_mutex_token != EXPECTED_PH_MUTEX_TOKEN:
-        errors.append(f"PropHunt mutex token mismatch: got {ph_mutex_token!r}, expected {EXPECTED_PH_MUTEX_TOKEN!r}")
-    if ttt_mutex_token != EXPECTED_TTT_MUTEX_TOKEN:
-        errors.append(f"TTT mutex token mismatch: got {ttt_mutex_token!r}, expected {EXPECTED_TTT_MUTEX_TOKEN!r}")
-    if ph_mutex_token and ttt_mutex_token and ph_mutex_token.lower() == ttt_mutex_token.lower():
-        errors.append(f"AppDomain mutex tokens are not distinct: {ph_mutex_token!r} vs {ttt_mutex_token!r}")
-
-    details.append(f"RPCs: {len(ph_rpcs)} PH_* vs {len(ttt_rpcs)} TTT_* (0 collisions)")
-    details.append(f"ZDOs: {len(ph_zdos)} ph_* vs {len(ttt_zdos)} ttt_* (0 collisions)")
-    details.append(
-        f"AppDomain Mutex: key={ph_mutex_key!r} | PH token={ph_mutex_token!r} | TTT token={ttt_mutex_token!r}"
+    mod_ns_specs = (
+        ("PropHunt", PH_SRC_DIR, "PH_", "ph_", None, None),
+        ("TTT", TTT_SRC_DIR, "TTT_", "ttt_", "TttRpcNames", "TttZdoKeys"),
+        ("Flood", FLOOD_SRC_DIR, "VF_", "vf_", "FloodRpcNames", "FloodZdoKeys"),
+        ("Deathrun", DR_SRC_DIR, "DR_", "dr_", "DeathrunRpcNames", "DeathrunZdoKeys"),
     )
+
+    mod_rpcs: Dict[str, Set[str]] = {}
+    mod_zdos: Dict[str, Set[str]] = {}
+
+    for mod_name, src_dir, rpc_prefix, zdo_prefix, rpc_cls, zdo_cls in mod_ns_specs:
+        if not src_dir.is_dir():
+            errors.append(f"Missing source directory for {mod_name}: {src_dir}")
+            mod_rpcs[mod_name] = set()
+            mod_zdos[mod_name] = set()
+            continue
+
+        rpcs, zdos = extract_mod_rpcs_and_zdos(src_dir, rpc_prefix, zdo_prefix, rpc_cls, zdo_cls)
+        mod_rpcs[mod_name] = rpcs
+        mod_zdos[mod_name] = zdos
+
+        if not rpcs:
+            errors.append(f"No {rpc_prefix}* RPC names extracted from {src_dir.relative_to(ROOT_DIR)}")
+        if not zdos:
+            errors.append(f"No {zdo_prefix}* ZDO keys extracted from {src_dir.relative_to(ROOT_DIR)}")
+
+    mod_names = [spec[0] for spec in mod_ns_specs]
+    for mod_a, mod_b in itertools.combinations(mod_names, 2):
+        rpc_overlap = {x.lower() for x in mod_rpcs[mod_a]} & {x.lower() for x in mod_rpcs[mod_b]}
+        if rpc_overlap:
+            errors.append(f"RPC name collision between {mod_a} and {mod_b}: {', '.join(sorted(rpc_overlap))}")
+
+        zdo_overlap = {x.lower() for x in mod_zdos[mod_a]} & {x.lower() for x in mod_zdos[mod_b]}
+        if zdo_overlap:
+            errors.append(f"ZDO key collision between {mod_a} and {mod_b}: {', '.join(sorted(zdo_overlap))}")
+
+    # 4-way shared AppDomain mutex verification
+    mutex_specs = (
+        ("PropHunt", PH_STATE_CS, r'CrossModActiveGamemodeKey\s*=\s*"([^"]+)"', r'CrossModPropHuntToken\s*=\s*"([^"]+)"'),
+        ("TTT", TTT_GATE_CS, r'CrossModAppDomainKey\s*=\s*"([^"]+)"', r'CrossModGamemodeId\s*=\s*"([^"]+)"'),
+        ("Flood", FLOOD_ENUMS_CS, r'CrossModMutexKey\s*=\s*"([^"]+)"', r'CrossModMutexToken\s*=\s*"([^"]+)"'),
+        ("Deathrun", DR_ENUMS_CS, r'CrossModMutexKey\s*=\s*"([^"]+)"', r'CrossModMutexToken\s*=\s*"([^"]+)"'),
+    )
+
+    found_keys: Dict[str, Optional[str]] = {}
+    found_tokens: Dict[str, Optional[str]] = {}
+
+    for mod_name, path, key_pat, tok_pat in mutex_specs:
+        if not path.is_file():
+            errors.append(f"Missing mutex source file for {mod_name}: {path}")
+            found_keys[mod_name] = None
+            found_tokens[mod_name] = None
+            continue
+
+        src = read_text(path)
+        m_key = re.search(key_pat, src)
+        m_tok = re.search(tok_pat, src)
+        mkey = m_key.group(1) if m_key else None
+        mtok = m_tok.group(1) if m_tok else None
+        found_keys[mod_name] = mkey
+        found_tokens[mod_name] = mtok
+
+        if "AppDomain.CurrentDomain.SetData" not in src or "AppDomain.CurrentDomain.GetData" not in src:
+            errors.append(f"{path.name} ({mod_name}) does not use AppDomain.CurrentDomain GetData/SetData")
+
+        if mkey != EXPECTED_MUTEX_KEY:
+            errors.append(f"{mod_name} mutex key mismatch: got {mkey!r}, expected {EXPECTED_MUTEX_KEY!r}")
+
+        expected_tok = EXPECTED_MUTEX_TOKENS[mod_name]
+        if mtok != expected_tok:
+            errors.append(f"{mod_name} mutex token mismatch: got {mtok!r}, expected {expected_tok!r}")
+
+    non_null_tokens = [t for t in found_tokens.values() if t]
+    if len({t.lower() for t in non_null_tokens}) != len(EXPECTED_MUTEX_TOKENS):
+        errors.append(
+            f"AppDomain mutex tokens are not 4 distinct values: {found_tokens!r}"
+        )
+
+    rpc_counts = " + ".join(f"{len(mod_rpcs[m])} {p}*" for m, _, p, _, _, _ in mod_ns_specs)
+    zdo_counts = " + ".join(f"{len(mod_zdos[m])} {p}*" for m, _, _, p, _, _ in mod_ns_specs)
+    total_rpcs = sum(len(v) for v in mod_rpcs.values())
+    total_zdos = sum(len(v) for v in mod_zdos.values())
+    token_summary = " | ".join(f"{m}={found_tokens.get(m)!r}" for m in mod_names)
+
+    details.append(f"RPCs ({total_rpcs} total, 0 collisions): {rpc_counts}")
+    details.append(f"ZDOs ({total_zdos} total, 0 collisions): {zdo_counts}")
+    details.append(f"AppDomain Mutex: key={EXPECTED_MUTEX_KEY!r} | {token_summary}")
 
     passed = len(errors) == 0
     summary = (
-        f"{len(ph_rpcs)}+{len(ttt_rpcs)} RPCs, {len(ph_zdos)}+{len(ttt_zdos)} ZDOs, mutex '{EXPECTED_MUTEX_KEY}' OK"
+        f"{'+'.join(str(len(mod_rpcs[m])) for m in mod_names)} RPCs, "
+        f"{'+'.join(str(len(mod_zdos[m])) for m in mod_names)} ZDOs, 4-way mutex OK"
         if passed
         else f"{len(errors)} RPC/ZDO/mutex error(s)"
     )
@@ -573,54 +765,62 @@ def check_thunderstore_and_staging() -> CheckResult:
     errors: List[str] = []
     details: List[str] = []
 
-    ph_zip, ph_manifest, ph_dll_bytes, ph_errs = verify_single_archive(
-        "ValheimPropHunt",
-        PH_DIR,
-        "ValheimPropHunt",
-        "plugins/ValheimPropHunt/ValheimPropHunt.dll",
-    )
-    ttt_zip, ttt_manifest, ttt_dll_bytes, ttt_errs = verify_single_archive(
-        "ValheimTTT",
-        TTT_DIR,
-        "ValheimTTT",
-        "plugins/ValheimTTT.dll",
-    )
-    errors.extend(ph_errs)
-    errors.extend(ttt_errs)
+    manifests: Dict[str, Optional[dict]] = {}
+    staged_targets: List[Tuple[str, bytes]] = []
+    missing_dll_mods: List[str] = []
 
-    if ph_zip:
-        details.append(f"Prop Hunt zip: {ph_zip.relative_to(ROOT_DIR)} ({ph_zip.stat().st_size:,} bytes)")
-    if ttt_zip:
-        details.append(f"ValheimTTT zip: {ttt_zip.relative_to(ROOT_DIR)} ({ttt_zip.stat().st_size:,} bytes)")
+    for mod_label, mod_dir, zip_prefix, expected_dll_entry, staged_rel_path in ARCHIVE_SPECS:
+        zip_path, manifest, dll_bytes, mod_errs = verify_single_archive(
+            mod_label,
+            mod_dir,
+            zip_prefix,
+            expected_dll_entry,
+        )
+        errors.extend(mod_errs)
+        manifests[mod_label] = manifest
 
-    # Verify identical dependency pins
-    ph_deps = list(ph_manifest.get("dependencies", [])) if isinstance(ph_manifest, dict) else []
-    ttt_deps = list(ttt_manifest.get("dependencies", [])) if isinstance(ttt_manifest, dict) else []
+        if zip_path:
+            details.append(f"{mod_label} zip: {zip_path.relative_to(ROOT_DIR)} ({zip_path.stat().st_size:,} bytes)")
 
-    for req_dep in REQUIRED_DEPS:
-        if req_dep not in ph_deps:
-            errors.append(f"ValheimPropHunt manifest.json missing required dependency pin '{req_dep}'")
-        if req_dep not in ttt_deps:
-            errors.append(f"ValheimTTT manifest.json missing required dependency pin '{req_dep}'")
+        if dll_bytes is not None:
+            staged_targets.append((staged_rel_path, dll_bytes))
+        else:
+            missing_dll_mods.append(mod_label)
 
-    if sorted(ph_deps) != sorted(ttt_deps):
-        errors.append(f"Dependency pin mismatch between mods: PropHunt={ph_deps} vs TTT={ttt_deps}")
+    # Verify identical pinned dependencies across all 4 mods
+    deps_by_mod: Dict[str, List[str]] = {}
+    for mod_label, manifest in manifests.items():
+        mod_deps = list(manifest.get("dependencies", [])) if isinstance(manifest, dict) else []
+        deps_by_mod[mod_label] = mod_deps
+        for req_dep in REQUIRED_DEPS:
+            if req_dep not in mod_deps:
+                errors.append(f"{mod_label} manifest.json missing required dependency pin '{req_dep}'")
+
+    canonical_mod = ARCHIVE_SPECS[0][0]
+    canonical_deps = sorted(deps_by_mod.get(canonical_mod, []))
+    dep_mismatches = [
+        f"{mod_label}={deps}"
+        for mod_label, deps in deps_by_mod.items()
+        if sorted(deps) != canonical_deps
+    ]
+    if dep_mismatches:
+        errors.append(
+            f"Dependency pin mismatch across 4 mods (baseline {canonical_mod}={deps_by_mod.get(canonical_mod)}): "
+            + ", ".join(dep_mismatches)
+        )
     else:
-        details.append(f"Shared dependency pins: {', '.join(ph_deps)}")
+        details.append(f"Shared dependency pins (4/4 identical): {', '.join(deps_by_mod[canonical_mod])}")
 
-    # Simulated dual-staging into BepInEx/plugins/
-    if ph_dll_bytes is not None and ttt_dll_bytes is not None:
-        staged_targets = [
-            ("ValheimPropHunt/ValheimPropHunt.dll", ph_dll_bytes),
-            ("ValheimTTT/ValheimTTT.dll", ttt_dll_bytes),
-        ]
+    # Simulated 4-mod staging into BepInEx/plugins/
+    if not missing_dll_mods and len(staged_targets) == len(ARCHIVE_SPECS):
         seen_paths: Set[str] = set()
-        with tempfile.TemporaryDirectory(prefix="valheim-party-stage-") as tmpdir:
+        staged_summary: List[str] = []
+        with tempfile.TemporaryDirectory(prefix="valheim-party-4mod-stage-") as tmpdir:
             plugins_root = Path(tmpdir) / "BepInEx" / "plugins"
             for rel_path, content in staged_targets:
                 norm_rel = rel_path.lower()
                 if norm_rel in seen_paths:
-                    errors.append(f"Dual-staging file collision at BepInEx/plugins/{rel_path}")
+                    errors.append(f"4-mod staging file collision at BepInEx/plugins/{rel_path}")
                     continue
                 seen_paths.add(norm_rel)
                 out_file = plugins_root / rel_path
@@ -629,21 +829,22 @@ def check_thunderstore_and_staging() -> CheckResult:
                 size = out_file.stat().st_size
                 if size <= 0:
                     errors.append(f"Staged DLL is empty: BepInEx/plugins/{rel_path}")
+                else:
+                    staged_summary.append(f"BepInEx/plugins/{rel_path} ({size:,} B)")
 
-            details.append(
-                f"Simulated dual-staging OK: BepInEx/plugins/ValheimPropHunt/ValheimPropHunt.dll ({len(ph_dll_bytes):,} B), "
-                f"BepInEx/plugins/ValheimTTT/ValheimTTT.dll ({len(ttt_dll_bytes):,} B)"
-            )
+        details.append("Simulated 4-mod staging OK (0 collisions): " + ", ".join(staged_summary))
     else:
-        errors.append("Skipped simulated dual-staging because one or both plugin DLLs could not be extracted")
+        errors.append(
+            f"Skipped simulated 4-mod staging because DLLs could not be extracted for: {', '.join(missing_dll_mods)}"
+        )
 
     passed = len(errors) == 0
     summary = (
-        "Both zips, .sha256, CHANGELOG/README/icon/manifest, dep pins & dual-staging verified"
+        "All 4 zips, .sha256, CHANGELOG/README/icon/manifest, dep pins & 4-mod staging verified"
         if passed
         else f"{len(errors)} Thunderstore/staging error(s)"
     )
-    return CheckResult("Check 4: Thunderstore & Dual-Staging", passed, summary, details=details, errors=errors)
+    return CheckResult("Check 4: Thunderstore & 4-Mod Staging", passed, summary, details=details, errors=errors)
 
 
 def main(argv: Sequence[str]) -> int:
@@ -658,15 +859,15 @@ def main(argv: Sequence[str]) -> int:
         check_thunderstore_and_staging(),
     ]
 
-    print("=" * 84)
-    print(" Valheim Party Mods — Dual-Mod Coexistence & Release Parity Audit")
-    print("=" * 84)
-    print(f"{'STATUS':<8} | {'CHECK':<36} | SUMMARY")
-    print("-" * 84)
+    print("=" * 96)
+    print(" Valheim Party Mods — 4-Mod Coexistence & Release Parity Audit")
+    print("=" * 96)
+    print(f"{'STATUS':<8} | {'CHECK':<38} | SUMMARY")
+    print("-" * 96)
     for res in results:
         status = "PASS" if res.passed else "FAIL"
-        print(f"{status:<8} | {res.name:<36} | {res.summary}")
-    print("=" * 84)
+        print(f"{status:<8} | {res.name:<38} | {res.summary}")
+    print("=" * 96)
 
     for res in results:
         print(f"\n[{('PASS' if res.passed else 'FAIL')}] {res.name}")
@@ -676,7 +877,14 @@ def main(argv: Sequence[str]) -> int:
             print(f"  ! ERROR: {err}")
 
     all_passed = all(r.passed for r in results)
-    print("\n" + ("RESULT: ALL 4 COEXISTENCE CHECKS PASSED" if all_passed else "RESULT: COEXISTENCE VERIFICATION FAILED"))
+    print(
+        "\n"
+        + (
+            "RESULT: ALL 4 COEXISTENCE CHECKS PASSED (4-MOD SUITE)"
+            if all_passed
+            else "RESULT: 4-MOD COEXISTENCE VERIFICATION FAILED"
+        )
+    )
     return 0 if all_passed else 1
 
 

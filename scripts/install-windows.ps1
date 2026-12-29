@@ -1,16 +1,18 @@
 ﻿<#
 .SYNOPSIS
-    1-click Windows installer/updater for Valheim Party Mods (ValheimPropHunt & ValheimTTT).
+    1-click Windows installer/updater for the 4-Mod Valheim 1.0 Party Suite
+    (ValheimPropHunt, ValheimTTT, ValheimFlood, and ValheimDeathrun).
 
 .DESCRIPTION
     Compatible with Windows PowerShell 5.1+ and PowerShell 7+.
     Auto-discovers active r2modman profiles, Gale profiles, or Steam Valheim installs,
     ensures denikson-BepInExPack_Valheim and ValheimModding-Jotunn (2.30.3+) are installed
-    (unless -SkipDependencies), and installs ValheimPropHunt and/or ValheimTTT from local
-    dist/*.zip packages or Release net48 DLL builds with SHA-256 verification.
+    (unless -SkipDependencies), and installs ValheimPropHunt, ValheimTTT, ValheimFlood,
+    and/or ValheimDeathrun from local dist/*.zip packages, local Release net48 DLL builds,
+    or GitHub Releases fallback with SHA-256 verification.
 
 .PARAMETER Mods
-    Which mod(s) to install: All (default), PropHunt, or TTT.
+    Which mod(s) to install: All (default), PropHunt, TTT, Flood, or Deathrun.
 
 .PARAMETER ProfilePath
     Explicit path to an r2modman/Gale profile directory (contains BepInEx/).
@@ -31,15 +33,15 @@
     .\scripts\install-windows.ps1 -Mods All -DryRun
 
 .EXAMPLE
-    .\scripts\install-windows.ps1 -Mods TTT -ProfilePath "$env:APPDATA\r2modmanPlus-local\Valheim\profiles\PartyNight"
+    .\scripts\install-windows.ps1 -Mods Flood -ProfilePath "$env:APPDATA\r2modmanPlus-local\Valheim\profiles\PartyNight"
 
 .EXAMPLE
-    .\scripts\install-windows.ps1 -Mods PropHunt -SteamPath "C:\Program Files (x86)\Steam\steamapps\common\Valheim"
+    .\scripts\install-windows.ps1 -Mods Deathrun -SteamPath "C:\Program Files (x86)\Steam\steamapps\common\Valheim"
 #>
 
 [CmdletBinding()]
 param(
-    [ValidateSet("All", "PropHunt", "TTT")]
+    [ValidateSet("All", "PropHunt", "TTT", "Flood", "Deathrun")]
     [string]$Mods = "All",
     [string]$ProfilePath,
     [string]$SteamPath,
@@ -276,7 +278,8 @@ function Resolve-LocalModSource {
         [string]$SubRepoDir,
         [string]$ZipPattern,
         [string]$DllRelPath,
-        [string]$DllFileName
+        [string]$DllFileName,
+        [string]$GitHubRepo
     )
 
     $repoDir = Join-Path $WorkspaceRoot $SubRepoDir
@@ -313,6 +316,8 @@ function Resolve-LocalModSource {
                 Kind        = "DLL"
                 Path        = $releaseDll.FullName
                 DllFileName = $DllFileName
+                ZipPattern  = $ZipPattern
+                GitHubRepo  = $GitHubRepo
                 RepoDir     = $repoDir
                 Note        = "Release build (newer than $($newestZip.Name))"
             }
@@ -322,6 +327,8 @@ function Resolve-LocalModSource {
             Kind        = "Zip"
             Path        = $newestZip.FullName
             DllFileName = $DllFileName
+            ZipPattern  = $ZipPattern
+            GitHubRepo  = $GitHubRepo
             RepoDir     = $repoDir
             Note        = "Local Thunderstore archive ($($newestZip.Name))"
         }
@@ -331,6 +338,8 @@ function Resolve-LocalModSource {
             Kind        = "Zip"
             Path        = $newestZip.FullName
             DllFileName = $DllFileName
+            ZipPattern  = $ZipPattern
+            GitHubRepo  = $GitHubRepo
             RepoDir     = $repoDir
             Note        = "Local Thunderstore archive ($($newestZip.Name))"
         }
@@ -340,12 +349,82 @@ function Resolve-LocalModSource {
             Kind        = "DLL"
             Path        = $releaseDll.FullName
             DllFileName = $DllFileName
+            ZipPattern  = $ZipPattern
+            GitHubRepo  = $GitHubRepo
             RepoDir     = $repoDir
             Note        = "Local Release DLL build"
+        }
+    } elseif (-not [string]::IsNullOrWhiteSpace($GitHubRepo)) {
+        return [PSCustomObject]@{
+            DisplayName = $DisplayName
+            Kind        = "GitHubRelease"
+            Path        = "https://api.github.com/repos/$GitHubRepo/releases/latest"
+            DllFileName = $DllFileName
+            ZipPattern  = $ZipPattern
+            GitHubRepo  = $GitHubRepo
+            RepoDir     = $repoDir
+            Note        = "GitHub Releases fallback ($GitHubRepo latest)"
         }
     }
 
     throw "Could not find a local dist/$ZipPattern archive or built $DllFileName under '$repoDir'. Build or package the mod first."
+}
+
+function Download-GitHubReleaseZip {
+    param(
+        [PSCustomObject]$Source,
+        [string]$TempDir
+    )
+
+    $apiUrl = "https://api.github.com/repos/$($Source.GitHubRepo)/releases/latest"
+    $headers = @{
+        "User-Agent" = $UserAgent
+        "Accept"     = "application/vnd.github+json"
+    }
+
+    Write-Info "No local build found for $($Source.DisplayName); fetching latest release from GitHub ($($Source.GitHubRepo))..."
+    $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -UseBasicParsing
+    $assets = @()
+    if ($null -ne $release -and $null -ne $release.PSObject.Properties["assets"] -and $null -ne $release.assets) {
+        $assets = @($release.assets)
+    }
+
+    $zipAsset = $assets |
+        Where-Object { ($_.name -like $Source.ZipPattern) -and (-not $_.name.EndsWith(".sha256", [System.StringComparison]::OrdinalIgnoreCase)) } |
+        Select-Object -First 1
+    if ($null -eq $zipAsset) {
+        throw "Latest GitHub release for $($Source.GitHubRepo) did not contain an asset matching '$($Source.ZipPattern)'."
+    }
+
+    $dlDir = Join-Path $TempDir ("gh-" + $Source.DisplayName)
+    New-Item -ItemType Directory -Path $dlDir -Force | Out-Null
+
+    $zipPath = Join-Path $dlDir $zipAsset.name
+    $releaseTag = if ($null -ne $release.PSObject.Properties["tag_name"] -and -not [string]::IsNullOrWhiteSpace([string]$release.tag_name)) {
+        [string]$release.tag_name
+    } else {
+        "latest"
+    }
+    Write-Info "Downloading $($zipAsset.name) from $($Source.GitHubRepo) ($releaseTag)..."
+    Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zipPath -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+
+    $shaAssetName = "$($zipAsset.name).sha256"
+    $shaAsset = $assets |
+        Where-Object { $_.name -ieq $shaAssetName } |
+        Select-Object -First 1
+
+    if ($null -ne $shaAsset) {
+        $shaPath = "$zipPath.sha256"
+        Invoke-WebRequest -Uri $shaAsset.browser_download_url -OutFile $shaPath -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+    } elseif ($null -ne $zipAsset.PSObject.Properties["digest"] -and -not [string]::IsNullOrWhiteSpace([string]$zipAsset.digest)) {
+        $digest = [string]$zipAsset.digest
+        if ($digest.StartsWith("sha256:", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $expectedHex = $digest.Substring(7).Trim().ToLowerInvariant()
+            Set-Content -LiteralPath "$zipPath.sha256" -Value "$expectedHex  $($zipAsset.name)" -Encoding Ascii
+        }
+    }
+
+    return $zipPath
 }
 
 function Verify-OptionalSidecarSha256 {
@@ -367,6 +446,7 @@ function Install-ModArtifact {
         [PSCustomObject]$Source,
         [string]$TargetRoot,
         [string]$PluginFolderName,
+        [string]$TempDir,
         [bool]$CopyBlueprints = $false
     )
 
@@ -377,10 +457,17 @@ function Install-ModArtifact {
 
     New-Item -ItemType Directory -Path $destDir -Force | Out-Null
 
-    if ($Source.Kind -eq "Zip") {
-        Verify-OptionalSidecarSha256 -ZipPath $Source.Path
+    $resolvedKind = $Source.Kind
+    $resolvedPath = $Source.Path
+    if ($resolvedKind -eq "GitHubRelease") {
+        $resolvedPath = Download-GitHubReleaseZip -Source $Source -TempDir $TempDir
+        $resolvedKind = "Zip"
+    }
 
-        $zip = [System.IO.Compression.ZipFile]::OpenRead($Source.Path)
+    if ($resolvedKind -eq "Zip") {
+        Verify-OptionalSidecarSha256 -ZipPath $resolvedPath
+
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($resolvedPath)
         $dllInstalled = $false
         try {
             foreach ($entry in $zip.Entries) {
@@ -403,11 +490,11 @@ function Install-ModArtifact {
         }
 
         if (-not $dllInstalled) {
-            throw "Archive '$($Source.Path)' did not contain $($Source.DllFileName)."
+            throw "Archive '$resolvedPath' did not contain $($Source.DllFileName)."
         }
     } else {
-        $srcSha = Get-FileSha256Hex -Path $Source.Path
-        Copy-Item -LiteralPath $Source.Path -Destination $destDll -Force
+        $srcSha = Get-FileSha256Hex -Path $resolvedPath
+        Copy-Item -LiteralPath $resolvedPath -Destination $destDll -Force
         $dstSha = Get-FileSha256Hex -Path $destDll
         if ($srcSha -ne $dstSha) {
             throw "SHA-256 verification failed after copying $($Source.DllFileName)!"
@@ -514,6 +601,8 @@ Write-Host "====================================================================
 
 $installPropHunt = ($Mods -eq "All" -or $Mods -eq "PropHunt")
 $installTTT = ($Mods -eq "All" -or $Mods -eq "TTT")
+$installFlood = ($Mods -eq "All" -or $Mods -eq "Flood")
+$installDeathrun = ($Mods -eq "All" -or $Mods -eq "Deathrun")
 
 $target = Resolve-TargetProfile
 $targetRoot = $target.Path
@@ -524,7 +613,8 @@ $phSource = if ($installPropHunt) {
         -SubRepoDir "valheim-prop-hunt" `
         -ZipPattern "ValheimPropHunt-*.zip" `
         -DllRelPath "src\ValheimPropHunt\bin\Release\net48\ValheimPropHunt.dll" `
-        -DllFileName "ValheimPropHunt.dll"
+        -DllFileName "ValheimPropHunt.dll" `
+        -GitHubRepo "NickHarder/valheim-prop-hunt"
 } else {
     $null
 }
@@ -535,7 +625,32 @@ $tttSource = if ($installTTT) {
         -SubRepoDir "valheim-ttt" `
         -ZipPattern "ValheimTTT-*.zip" `
         -DllRelPath "src\ValheimTTT\bin\Release\net48\ValheimTTT.dll" `
-        -DllFileName "ValheimTTT.dll"
+        -DllFileName "ValheimTTT.dll" `
+        -GitHubRepo "NickHarder/valheim-ttt"
+} else {
+    $null
+}
+
+$floodSource = if ($installFlood) {
+    Resolve-LocalModSource `
+        -DisplayName "ValheimFlood" `
+        -SubRepoDir "valheim-flood" `
+        -ZipPattern "ValheimFlood-*.zip" `
+        -DllRelPath "src\ValheimFlood\bin\Release\net48\ValheimFlood.dll" `
+        -DllFileName "ValheimFlood.dll" `
+        -GitHubRepo "NickHarder/valheim-flood"
+} else {
+    $null
+}
+
+$deathrunSource = if ($installDeathrun) {
+    Resolve-LocalModSource `
+        -DisplayName "ValheimDeathrun" `
+        -SubRepoDir "valheim-deathrun" `
+        -ZipPattern "ValheimDeathrun-*.zip" `
+        -DllRelPath "src\ValheimDeathrun\bin\Release\net48\ValheimDeathrun.dll" `
+        -DllFileName "ValheimDeathrun.dll" `
+        -GitHubRepo "NickHarder/valheim-deathrun"
 } else {
     $null
 }
@@ -558,6 +673,16 @@ if ($DryRun) {
         Write-Host "    Source         : $($tttSource.Path)"
         Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimTTT\ValheimTTT.dll')"
     }
+    if ($null -ne $floodSource) {
+        Write-Host "  ValheimFlood     : $($floodSource.Note)"
+        Write-Host "    Source         : $($floodSource.Path)"
+        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimFlood\ValheimFlood.dll')"
+    }
+    if ($null -ne $deathrunSource) {
+        Write-Host "  ValheimDeathrun  : $($deathrunSource.Note)"
+        Write-Host "    Source         : $($deathrunSource.Path)"
+        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimDeathrun\ValheimDeathrun.dll')"
+    }
     if ($SkipDependencies) {
         Write-Host "  Dependencies     : SKIPPED (-SkipDependencies)"
     } else {
@@ -576,10 +701,16 @@ try {
 
     # 1. Install selected mod(s) with SHA-256 verification.
     if ($null -ne $phSource) {
-        $installedResults.Add((Install-ModArtifact -Source $phSource -TargetRoot $targetRoot -PluginFolderName "ValheimPropHunt" -CopyBlueprints $true))
+        $installedResults.Add((Install-ModArtifact -Source $phSource -TargetRoot $targetRoot -PluginFolderName "ValheimPropHunt" -TempDir $tempDir -CopyBlueprints $true))
     }
     if ($null -ne $tttSource) {
-        $installedResults.Add((Install-ModArtifact -Source $tttSource -TargetRoot $targetRoot -PluginFolderName "ValheimTTT" -CopyBlueprints $false))
+        $installedResults.Add((Install-ModArtifact -Source $tttSource -TargetRoot $targetRoot -PluginFolderName "ValheimTTT" -TempDir $tempDir -CopyBlueprints $false))
+    }
+    if ($null -ne $floodSource) {
+        $installedResults.Add((Install-ModArtifact -Source $floodSource -TargetRoot $targetRoot -PluginFolderName "ValheimFlood" -TempDir $tempDir -CopyBlueprints $false))
+    }
+    if ($null -ne $deathrunSource) {
+        $installedResults.Add((Install-ModArtifact -Source $deathrunSource -TargetRoot $targetRoot -PluginFolderName "ValheimDeathrun" -TempDir $tempDir -CopyBlueprints $false))
     }
 
     # 2. Ensure BepInExPack_Valheim and Jotunn 2.30.3+ unless -SkipDependencies.
@@ -627,19 +758,19 @@ try {
         Write-Info "Skipped BepInEx/Jotunn checks (-SkipDependencies)."
     }
 
-    # 3. Print final installation summary + dual-mod controls.
+    # 3. Print final installation summary + 4-mod controls.
     Write-Host ""
     Write-Host "========================================================================" -ForegroundColor White
     Write-Host " Installation Summary" -ForegroundColor White
     Write-Host "========================================================================" -ForegroundColor White
-    Write-Host " Target Profile : [$($target.Type)] $targetRoot"
+    Write-Host " Target Profile  : [$($target.Type)] $targetRoot"
     foreach ($res in $installedResults) {
-        Write-Host (" {0,-14} : {1}" -f $res.DisplayName, $res.DestDll)
-        Write-Host (" {0,-14} : {1}" -f "  SHA-256", $res.Sha256)
+        Write-Host (" {0,-15} : {1}" -f $res.DisplayName, $res.DestDll)
+        Write-Host (" {0,-15} : {1}" -f "  SHA-256", $res.Sha256)
     }
     if (-not $SkipDependencies) {
-        Write-Host (" BepInEx        : " + $(if ($hasBepInEx) { "READY" } else { "ACTION NEEDED" }))
-        Write-Host (" Jotunn 2.30.3+ : " + $(if ($jotunnStatus.MeetsMin) { "READY ($($jotunnStatus.Version))" } else { "ACTION NEEDED" }))
+        Write-Host (" BepInEx         : " + $(if ($hasBepInEx) { "READY" } else { "ACTION NEEDED" }))
+        Write-Host (" Jotunn 2.30.3+  : " + $(if ($jotunnStatus.MeetsMin) { "READY ($($jotunnStatus.Version))" } else { "ACTION NEEDED" }))
     }
     Write-Host ""
     if ($target.Type -eq "r2modman" -or $target.Type -eq "Gale") {
@@ -649,13 +780,19 @@ try {
     }
     Write-Host ""
     if ($Mods -eq "All") {
-        Write-Host " Dual-Mod Party Controls (ZERO DLL swapping required!):" -ForegroundColor Cyan
+        Write-Host " 4-Mod Party Suite Controls (ZERO DLL swapping required!):" -ForegroundColor Cyan
         Write-Host "   [F4]  Prop Hunt Menu  — works in any normal world (/ph start, /ph practice hider)"
         Write-Host "   [F6]  ValheimTTT Menu — activates in TTT_* worlds or via /ttt_enable"
+        Write-Host "   [F7]  Flood Menu      — Viking Boat-Build & Flood Survival (/flood start, /flood practice)"
+        Write-Host "   [F8]  Deathrun Menu   — Loki's Gauntlet, Draugr Siege & Knockback Derby (/dr start, /dr practice)"
     } elseif ($Mods -eq "PropHunt") {
         Write-Host " In-Game Controls: Press [F4] for the Prop Hunt Menu, or type /ph practice hider." -ForegroundColor Cyan
-    } else {
+    } elseif ($Mods -eq "TTT") {
         Write-Host " In-Game Controls: Press [F6] for the ValheimTTT Menu (start a TTT_* world or run /ttt_enable)." -ForegroundColor Cyan
+    } elseif ($Mods -eq "Flood") {
+        Write-Host " In-Game Controls: Press [F7] for the ValheimFlood Menu, or type /flood practice." -ForegroundColor Cyan
+    } else {
+        Write-Host " In-Game Controls: Press [F8] for the ValheimDeathrun Menu, or type /dr practice runner." -ForegroundColor Cyan
     }
     Write-Host "========================================================================" -ForegroundColor White
 } finally {
