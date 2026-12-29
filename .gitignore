@@ -1,5 +1,9 @@
 .DS_Store
 .valheim-server/
+.tools/
+.valheim-macos-profile/
+server-config/
+server-data/
 bin/
 obj/
 dist/

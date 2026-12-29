@@ -1,0 +1,69 @@
+# Turnkey Dual-Mod Valheim 1.0 Party Dedicated Server
+# Runs ValheimPropHunt (v1.2.0) and ValheimTTT (v3.1.0) side-by-side on one server!
+#
+# Quick Start:
+#   1. Build both mods (if not already built):
+#        ./scripts/party-mods.sh setup
+#        ./scripts/party-mods.sh build --mod all
+#
+#   2. Stage both mods + Jotunn + dual-mod starter configs into ./server-data/BepInEx:
+#        ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all
+#      This writes ./server-data/BepInEx/config/com.valheimttt.mod.cfg with:
+#        WorldActivationMode = TttWorldNamesOnly
+#      so TTT stays dormant on non-TTT worlds (e.g. PartyWorld -> Prop Hunt via [F4] / /ph)
+#      and activates automatically on TTT_* worlds (e.g. TTT_Arena -> ValheimTTT via [F6]).
+#
+#   3. Configure your public voice host (required for Docker / NAT 3D proximity voice):
+#        Edit ./server-data/BepInEx/config/com.valheimttt.mod.cfg under [Voice]:
+#          VoicePublicHost = <your.public.ip.or.domain>
+#          VoicePublicPort = 2458
+#
+#   4. Add host SteamID64s (one per line) to ./server-config/adminlist.txt so admins can
+#      run /ph and /ttt_* commands in-game.
+#
+#   5. Forward UDP ports 2456-2458 on your router/firewall and start the server:
+#        docker compose up -d
+#        docker compose logs -f valheim-party
+#
+# Reference: https://github.com/lloesche/valheim-server-docker
+
+services:
+  valheim-party:
+    image: lloesche/valheim-server:latest
+    container_name: valheim-party-server
+    restart: unless-stopped
+    cap_add:
+      - sys_nice
+    stop_grace_period: 2m
+    ports:
+      # 2456/udp: Valheim game server
+      # 2457/udp: Steam server query
+      # 2458/udp: ValheimTTT embedded Concentus Opus 3D proximity & Traitor radio voice sidecar
+      - "2456-2458:2456-2458/udp"
+    environment:
+      SERVER_NAME: "Valheim Party Night (Prop Hunt + TTT)"
+      SERVER_PORT: "2456"
+      SERVER_PASS: "changeme_secret"
+      SERVER_PUBLIC: "false"
+      # Use a normal world name (e.g. PartyWorld) for Prop Hunt nights, or a TTT_* world name
+      # (e.g. TTT_Arena) when launching straight into ValheimTTT (with WorldActivationMode = TttWorldNamesOnly).
+      WORLD_NAME: "PartyWorld"
+      # Enable BepInExPack_Valheim inside the container (Doorstop LD_PRELOAD)
+      BEPINEX: "true"
+      # IMPORTANT: Explicitly OMIT `-crossplay`!
+      # Both ValheimPropHunt and ValheimTTT require direct Steamworks UDP (no PlayFab relay)
+      # for deterministic SteamID64 authentication, low-jitter hitreg, and 2458/UDP voice relay.
+      SERVER_ARGS: "-world PartyWorld"
+      TZ: "UTC"
+      BACKUPS: "true"
+    volumes:
+      # Persistent worlds (/config/worlds_local), adminlist.txt (/config/adminlist.txt), and backups
+      - ./server-config:/config
+      # Valheim server files + BepInEx plugins & configs staged via:
+      #   ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all
+      #   - ./server-data/BepInEx/plugins/Jotunn/Jotunn.dll
+      #   - ./server-data/BepInEx/plugins/ValheimPropHunt/ValheimPropHunt.dll
+      #   - ./server-data/BepInEx/plugins/ValheimTTT/ValheimTTT.dll
+      #   - ./server-data/BepInEx/config/com.nharder.valheimprophunt.cfg
+      #   - ./server-data/BepInEx/config/com.valheimttt.mod.cfg
+      - ./server-data:/opt/valheim

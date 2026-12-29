@@ -1,0 +1,83 @@
+name: Valheim Party Mods CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-verify:
+    name: Build, Test, Package & Coexistence Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 8.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache DepotDownloader
+        uses: actions/cache@v4
+        with:
+          path: .tools/depotdownloader
+          key: ${{ runner.os }}-depotdownloader-${{ hashFiles('scripts/fetch-valheim-managed.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-depotdownloader-
+
+      - name: Cache Valheim 1.0 Managed DLLs
+        uses: actions/cache@v4
+        with:
+          path: .valheim-server/valheim_server_Data/Managed
+          key: ${{ runner.os }}-valheim-managed-${{ hashFiles('scripts/managed_filelist.txt', 'scripts/fetch-valheim-managed.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-valheim-managed-
+
+      - name: Lint workspace scripts
+        run: |
+          bash -n scripts/*.sh
+          python3 -m py_compile scripts/verify-coexistence.py
+
+      - name: Setup Valheim 1.0 Managed DLLs
+        run: ./scripts/party-mods.sh setup
+
+      - name: Build both mods (Release)
+        run: ./scripts/party-mods.sh build --mod all
+
+      - name: Test both mods (Release + Mono.Cecil audits)
+        run: ./scripts/party-mods.sh test --mod all
+
+      - name: Package Thunderstore archives
+        run: ./scripts/party-mods.sh package --mod all
+
+      - name: Verify dual-mod coexistence & release parity
+        run: ./scripts/party-mods.sh verify-coexistence
+
+      - name: Smoke-test dedicated server staging
+        run: ./scripts/party-mods.sh stage-server /tmp/party-server --mod all
+
+      - name: Dry-run Thunderstore publish readiness
+        run: ./scripts/party-mods.sh publish-thunderstore --mod all --dry-run
+
+      - name: Upload Thunderstore release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: valheim-party-mods-thunderstore-zips
+          path: |
+            valheim-prop-hunt/dist/ValheimPropHunt-*.zip*
+            valheim-ttt/dist/ValheimTTT-*.zip*
+          if-no-files-found: error
