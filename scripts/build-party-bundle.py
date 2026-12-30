@@ -34,7 +34,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_SUITE_VERSION = "1.0.1"
+DEFAULT_SUITE_VERSION = "1.1.0"
 SUITE_PACKAGE_NAME = "ValheimPartySuite_AllInOne"
 SUITE_WEBSITE_URL = "https://github.com/NickHarder/valheim-mods"
 SUITE_DESCRIPTION = (
@@ -390,11 +390,23 @@ def generate_fallback_icon_png() -> bytes:
 
 
 def resolve_icon_png(root_dir: Path) -> Tuple[bytes, str]:
-    candidate = root_dir / "valheim-party-hub" / "packaging" / "icon.png"
-    if candidate.is_file():
-        data = candidate.read_bytes()
-        validate_png_256(data, str(candidate.relative_to(root_dir)))
-        return data, str(candidate.relative_to(root_dir))
+    dedicated = root_dir / "assets" / "icon-all-in-one.png"
+    partyhub_icon = root_dir / "valheim-party-hub" / "packaging" / "icon.png"
+
+    if dedicated.is_file():
+        data = dedicated.read_bytes()
+        validate_png_256(data, str(dedicated.relative_to(root_dir)))
+        if partyhub_icon.is_file():
+            hub_bytes = partyhub_icon.read_bytes()
+            dedicated_sha = sha256_bytes(data)
+            hub_sha = sha256_bytes(hub_bytes)
+            if dedicated_sha == hub_sha:
+                raise ValueError(
+                    f"{dedicated.relative_to(root_dir)} must have a distinct SHA-256 from "
+                    f"{partyhub_icon.relative_to(root_dir)} (both are {dedicated_sha[:16]}...)"
+                )
+        return data, str(dedicated.relative_to(root_dir))
+
     fallback = generate_fallback_icon_png()
     validate_png_256(fallback, "generated fallback icon.png")
     return fallback, "generated 256x256 fallback PNG"
@@ -459,7 +471,7 @@ def build_suite_changelog_bytes(mods: Sequence[ResolvedMod], suite_version: str)
             f"- `{JOTUNN_PKG_NAME}` `{JOTUNN_VERSION[0]}.{JOTUNN_VERSION[1]}.{JOTUNN_VERSION[2]}`",
             "",
             "### Pre-Configured Coexistence Defaults",
-            "- `config/com.nharder.valheimpartyhub.cfg`: `[General]` (`MenuKey = F2` with `[Shift+F2]` vanilla ConnectPanel pass-through, `UiScale = 1.0`), `[Playlist]` (`IntermissionSeconds = 10`, `BarrierTimeoutSeconds = 6`), `[Podium]` (`PodiumSeconds = 15`, `EnablePodiumEmotes = true`), `[Permissions]` (`AdminSteamIds =`).",
+            "- `config/com.nharder.valheimpartyhub.cfg`: `[General]` (`MenuKey = F2` with `[Shift+F2]` vanilla ConnectPanel pass-through, `UiScale = 1.0`), `[Playlist]` (`IntermissionSeconds = 10`, `BarrierTimeoutSeconds = 6`), `[Podium]` (`PodiumSeconds = 15`, `EnablePodiumEmotes = true`), `[Scoring]` (`FinalLegDoubleCrowns = true`, `CrownLeaderBounty = true`), `[UI]` (`EnableLeaderCrown = true`), `[Permissions]` (`AdminSteamIds =`).",
             "- `config/com.valheimttt.mod.cfg`: `WorldActivationMode = TttWorldNamesOnly` so TTT stays cleanly dormant on survival worlds until launched on a `TTT*` world or via `[F2]` Party Night Hub.",
             "- `config/com.nharder.valheimprophunt.cfg`: NE quadrant `(4096, 5600, 4096)`, `MenuKey = F4`.",
             "- `config/com.nharder.valheimflood.cfg`: NW quadrant `(-4096, 5600, 4096)`, `MenuKey = F7`.",
@@ -646,6 +658,19 @@ PodiumSeconds = 15
 
 ## Trigger native Valheim Player.StartEmote celebrations on clients during the Victory Podium ceremony.
 EnablePodiumEmotes = true
+
+[Scoring]
+
+## Double Viking Crown payouts on the final leg of multi-leg playlists for comeback excitement.
+FinalLegDoubleCrowns = true
+
+## Award bonus Viking Crowns to players who defeat or outplace the current overall Crown Leader.
+CrownLeaderBounty = true
+
+[UI]
+
+## Display the floating 3D Viking Leader Crown above the current overall standings leader.
+EnableLeaderCrown = true
 
 [Permissions]
 
@@ -968,6 +993,7 @@ def verify_all_in_one_zip(
     expected_entries: Sequence[Tuple[str, bytes]],
     mods: Sequence[ResolvedMod],
     suite_version: str,
+    root_dir: Optional[Path] = None,
 ) -> str:
     zip_sha = verify_sha256_sidecar(zip_path, sha_path)
     expected_map = dict(expected_entries)
@@ -1003,7 +1029,29 @@ def verify_all_in_one_zip(
             if dep not in manifest.get("dependencies", []):
                 raise ValueError(f"{zip_path.name}: manifest missing dependency {dep!r}")
 
-        validate_png_256(zf.read("icon.png"), f"{zip_path.name}:icon.png")
+        zip_icon_bytes = zf.read("icon.png")
+        validate_png_256(zip_icon_bytes, f"{zip_path.name}:icon.png")
+        zip_icon_sha = sha256_bytes(zip_icon_bytes)
+
+        if root_dir is not None:
+            dedicated_icon = root_dir / "assets" / "icon-all-in-one.png"
+            partyhub_icon = root_dir / "valheim-party-hub" / "packaging" / "icon.png"
+            if dedicated_icon.is_file():
+                dedicated_bytes = dedicated_icon.read_bytes()
+                validate_png_256(dedicated_bytes, str(dedicated_icon.relative_to(root_dir)))
+                dedicated_sha = sha256_bytes(dedicated_bytes)
+                if zip_icon_sha != dedicated_sha:
+                    raise ValueError(
+                        f"{zip_path.name}: icon.png SHA-256 ({zip_icon_sha[:16]}...) does not match "
+                        f"assets/icon-all-in-one.png ({dedicated_sha[:16]}...)"
+                    )
+            if partyhub_icon.is_file():
+                partyhub_sha = sha256_bytes(partyhub_icon.read_bytes())
+                if zip_icon_sha == partyhub_sha:
+                    raise ValueError(
+                        f"{zip_path.name}: icon.png SHA-256 ({zip_icon_sha[:16]}...) must NOT equal "
+                        f"valheim-party-hub/packaging/icon.png ({partyhub_sha[:16]}...)"
+                    )
 
         for m in mods:
             archived_dll = zf.read(m.spec.bundle_dll_entry)
@@ -1035,6 +1083,11 @@ def verify_all_in_one_zip(
             "[Podium]",
             "PodiumSeconds = 15",
             "EnablePodiumEmotes = true",
+            "[Scoring]",
+            "FinalLegDoubleCrowns = true",
+            "CrownLeaderBounty = true",
+            "[UI]",
+            "EnableLeaderCrown = true",
             "[Permissions]",
             "AdminSteamIds =",
         ):
@@ -1100,7 +1153,7 @@ def verify_r2z_profile(
                 raise ValueError(
                     f"{r2z_path.name}: com.nharder.valheimpartyhub.cfg contains stale header {stale_header!r}"
                 )
-        for required_header in ("[General]", "[Playlist]", "[Podium]", "[Permissions]"):
+        for required_header in ("[General]", "[Playlist]", "[Podium]", "[Scoring]", "[UI]", "[Permissions]"):
             if required_header not in phub_cfg:
                 raise ValueError(
                     f"{r2z_path.name}: com.nharder.valheimpartyhub.cfg missing {required_header!r}"
@@ -1154,7 +1207,7 @@ def build_party_bundles(
     aio_zip_path = out_dir / f"ValheimPartySuite-AllInOne-{suite_version}.zip"
     _, aio_sha_path = write_deterministic_zip(aio_zip_path, aio_entries)
     aio_sha = verify_all_in_one_zip(
-        aio_zip_path, aio_sha_path, aio_entries, resolved_mods, suite_version
+        aio_zip_path, aio_sha_path, aio_entries, resolved_mods, suite_version, root_dir=root_dir
     )
 
     # Artifact 2: 1-Click r2modman / Gale .r2z profile

@@ -12,7 +12,8 @@ Checks:
   3. 5 disjoint RPC prefixes (PH_, TTT_, VF_, DR_, PHUB_), 4+0 ZDO prefixes (0 ZDO writes in PartyHub),
      4-way AppDomain mutex + read-only PartyHub access, and Pure-BCL Providers/OnRoundCompleted bus.
   4. 5 individual Thunderstore zips + 5-DLL BepInEx staging parity + Friend Bundles
-     (dist/ValheimPartySuite-AllInOne-1.0.1.zip and dist/ValheimPartyNight-Profile.r2z).
+     (dist/ValheimPartySuite-AllInOne-1.1.0.zip with distinct 6th crest icon.png and
+     dist/ValheimPartyNight-Profile.r2z).
 
 Options:
   --allow-missing-bundles   Skip failure when root dist/ Friend Bundles have not yet been generated.
@@ -191,8 +192,10 @@ ARCHIVE_SPECS = (
     ),
 )
 
-ALL_IN_ONE_ZIP_NAME = "ValheimPartySuite-AllInOne-1.0.1.zip"
+ALL_IN_ONE_ZIP_NAME = "ValheimPartySuite-AllInOne-1.1.0.zip"
 PROFILE_R2Z_NAME = "ValheimPartyNight-Profile.r2z"
+ALL_IN_ONE_ICON_PATH = ROOT_DIR / "assets" / "icon-all-in-one.png"
+PHUB_ICON_PATH = PHUB_DIR / "packaging" / "icon.png"
 
 REQUIRED_R2Z_BALANCE_JSONS = (
     "config/ValheimPropHunt/PropHuntBalance.json",
@@ -1247,9 +1250,52 @@ def verify_all_in_one_bundle(
                             errors.append(f"AllInOne manifest.json missing dependency pin '{req_dep}'")
 
             if "icon.png" in name_set:
-                png_err = verify_png_256(zf.read("icon.png"), bundle_path.name)
+                zip_icon_bytes = zf.read("icon.png")
+                png_err = verify_png_256(zip_icon_bytes, bundle_path.name)
                 if png_err:
                     errors.append(png_err)
+                else:
+                    zip_icon_sha = hashlib.sha256(zip_icon_bytes).hexdigest().lower()
+                    icon_matches_dedicated = False
+
+                    if not ALL_IN_ONE_ICON_PATH.is_file():
+                        errors.append(
+                            f"AllInOne: missing dedicated 6th suite crest {ALL_IN_ONE_ICON_PATH.relative_to(ROOT_DIR)}"
+                        )
+                    else:
+                        dedicated_icon_bytes = ALL_IN_ONE_ICON_PATH.read_bytes()
+                        ded_png_err = verify_png_256(
+                            dedicated_icon_bytes, str(ALL_IN_ONE_ICON_PATH.relative_to(ROOT_DIR))
+                        )
+                        if ded_png_err:
+                            errors.append(ded_png_err)
+                        else:
+                            dedicated_icon_sha = hashlib.sha256(dedicated_icon_bytes).hexdigest().lower()
+                            if zip_icon_sha != dedicated_icon_sha:
+                                errors.append(
+                                    f"AllInOne: icon.png SHA-256 ({zip_icon_sha[:12]}...) != "
+                                    f"{ALL_IN_ONE_ICON_PATH.relative_to(ROOT_DIR)} ({dedicated_icon_sha[:12]}...)"
+                                )
+                            else:
+                                icon_matches_dedicated = True
+
+                    if not PHUB_ICON_PATH.is_file():
+                        errors.append(
+                            f"AllInOne: missing PartyHub icon for distinct-crest audit: "
+                            f"{PHUB_ICON_PATH.relative_to(ROOT_DIR)}"
+                        )
+                    else:
+                        phub_icon_sha = hashlib.sha256(PHUB_ICON_PATH.read_bytes()).hexdigest().lower()
+                        if zip_icon_sha == phub_icon_sha:
+                            errors.append(
+                                f"AllInOne: icon.png SHA-256 ({zip_icon_sha[:12]}...) must be distinct from "
+                                f"{PHUB_ICON_PATH.relative_to(ROOT_DIR)} ({phub_icon_sha[:12]}...)"
+                            )
+                        elif icon_matches_dedicated:
+                            details.append(
+                                f"All-in-One icon crest: distinct 256x256 PNG verified "
+                                f"(AllInOne={zip_icon_sha[:12]} == assets/icon-all-in-one.png != PartyHub={phub_icon_sha[:12]})"
+                            )
 
             if "config/com.valheimttt.mod.cfg" in name_set:
                 try:

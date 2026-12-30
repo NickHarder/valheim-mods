@@ -50,23 +50,24 @@ jobs:
       - name: Lint workspace scripts
         run: |
           bash -n scripts/*.sh
-          python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py
+          python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py scripts/generate-suite-icons.py
 
       - name: Setup Valheim 1.0 Managed DLLs
         run: ./scripts/party-mods.sh setup
 
-      - name: Restore NuGet packages (all 5 solutions)
+      - name: Restore NuGet packages (all 5 solutions + suite integration harness)
         run: |
           dotnet restore valheim-prop-hunt/ValheimPropHunt.sln
           dotnet restore valheim-ttt/ValheimTTT.sln
           dotnet restore valheim-flood/ValheimFlood.sln
           dotnet restore valheim-deathrun/ValheimDeathrun.sln
           dotnet restore valheim-party-hub/ValheimPartyHub.sln
+          dotnet restore tests/ValheimPartySuite.IntegrationTests/ValheimPartySuite.IntegrationTests.csproj
 
-      - name: Build all 5 mods (Release)
+      - name: Build all 5 mods + suite integration harness (Release)
         run: ./scripts/party-mods.sh build --mod all
 
-      - name: Test all 5 mods (Release + Mono.Cecil audits)
+      - name: Test all 5 mods + ValheimPartySuite.IntegrationTests (Release + Mono.Cecil audits)
         run: ./scripts/party-mods.sh test --mod all
 
       - name: Package Thunderstore archives (all 5 mods)

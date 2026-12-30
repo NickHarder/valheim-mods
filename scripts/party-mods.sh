@@ -29,6 +29,8 @@ PHUB_DLL="${PHUB_DIR}/src/ValheimPartyHub/bin/Release/net48/ValheimPartyHub.dll"
 FLOOD_TEST_CSPROJ="${FLOOD_DIR}/tests/ValheimFlood.Tests/ValheimFlood.Tests.csproj"
 DR_TEST_CSPROJ="${DR_DIR}/tests/ValheimDeathrun.Tests/ValheimDeathrun.Tests.csproj"
 PHUB_TEST_CSPROJ="${PHUB_DIR}/tests/ValheimPartyHub.Tests/ValheimPartyHub.Tests.csproj"
+INTEGRATION_TEST_CSPROJ="${ROOT_DIR}/tests/ValheimPartySuite.IntegrationTests/ValheimPartySuite.IntegrationTests.csproj"
+INTEGRATION_TEST_DLL="${ROOT_DIR}/tests/ValheimPartySuite.IntegrationTests/bin/Release/net8.0/ValheimPartySuite.IntegrationTests.dll"
 
 VALHEIM_APP_PATH="${VALHEIM_APP_PATH:-${HOME}/Library/Application Support/Steam/steamapps/common/Valheim/Valheim.app}"
 PROFILE_DIR="${PROFILE_DIR:-${ROOT_DIR}/.valheim-macos-profile}"
@@ -61,12 +63,14 @@ Commands:
       Fetch Valheim 1.0 Managed DLLs into .valheim-server/valheim_server_Data/Managed
       (or copy from an existing local Steam Valheim install).
 
-  build [--mod all|prophunt|ttt|flood|deathrun|partyhub]
-      Build Release binaries against the shared MANAGED_DIR.
+  build [--mod all|prophunt|ttt|flood|deathrun|partyhub|integration]
+      Build Release binaries against the shared MANAGED_DIR (when --mod all,
+      also builds tests/ValheimPartySuite.IntegrationTests if present).
 
-  test [--mod all|prophunt|ttt|flood|deathrun|partyhub]
+  test [--mod all|prophunt|ttt|flood|deathrun|partyhub|integration]
       Run dotnet test -c Release --no-build (automatically builds first if Release
       outputs are missing), including Mono.Cecil Valheim 1.0 API audits.
+      With --mod all, runs all 5 mod suites + tests/ValheimPartySuite.IntegrationTests.
 
   package [--mod all|prophunt|ttt|flood|deathrun|partyhub]
       Build verified POSIX Thunderstore release archives:
@@ -78,7 +82,7 @@ Commands:
 
   bundle-party-pack [--suite-version <ver>] [--out-dir <dir>]
       Build and self-verify both 1-click Friend Bundles into root dist/:
-        - dist/ValheimPartySuite-AllInOne-1.0.1.zip (+ .sha256)
+        - dist/ValheimPartySuite-AllInOne-1.1.0.zip (+ .sha256)
         - dist/ValheimPartyNight-Profile.r2z (+ .sha256)
 
   verify-coexistence
@@ -124,8 +128,8 @@ EOF
 validate_mod() {
   local mod="$1"
   case "$mod" in
-    all|prophunt|ttt|flood|deathrun|partyhub) return 0 ;;
-    *) die "Invalid --mod value '${mod}'. Expected: all, prophunt, ttt, flood, deathrun, or partyhub." ;;
+    all|prophunt|ttt|flood|deathrun|partyhub|integration) return 0 ;;
+    *) die "Invalid --mod value '${mod}'. Expected: all, prophunt, ttt, flood, deathrun, partyhub, or integration." ;;
   esac
 }
 
@@ -310,12 +314,28 @@ build_one() {
   esac
 }
 
+build_integration_tests() {
+  require_managed_dir
+  if [[ ! -f "${INTEGRATION_TEST_CSPROJ}" ]]; then
+    die "Integration test project not found: ${INTEGRATION_TEST_CSPROJ}"
+  fi
+
+  local integration_assets="${ROOT_DIR}/tests/ValheimPartySuite.IntegrationTests/obj/project.assets.json"
+  if [[ ! -f "${integration_assets}" ]]; then
+    log "NuGet project.assets.json missing for ValheimPartySuite.IntegrationTests; running dotnet restore..."
+    MANAGED_DIR="${MANAGED_DIR}" dotnet restore "${INTEGRATION_TEST_CSPROJ}" --disable-build-servers -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+  fi
+
+  log "Building ValheimPartySuite.IntegrationTests (Release)..."
+  MANAGED_DIR="${MANAGED_DIR}" dotnet build "${INTEGRATION_TEST_CSPROJ}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -v:minimal
+}
+
 cmd_build() {
   local mod="all"
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub|integration)"
         mod="$2"
         shift 2
         ;;
@@ -344,6 +364,9 @@ cmd_build() {
   fi
   if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
     build_one partyhub
+  fi
+  if [[ "$mod" == "integration" ]] || [[ "$mod" == "all" && -f "${INTEGRATION_TEST_CSPROJ}" ]]; then
+    build_integration_tests
   fi
   log "Build complete (--mod ${mod})."
 }
@@ -403,12 +426,25 @@ test_one() {
   esac
 }
 
+test_integration_tests() {
+  require_managed_dir
+  if [[ ! -f "${INTEGRATION_TEST_CSPROJ}" ]]; then
+    die "Integration test project not found: ${INTEGRATION_TEST_CSPROJ}"
+  fi
+  if [[ ! -f "${INTEGRATION_TEST_DLL}" ]]; then
+    log "Release test outputs missing for ValheimPartySuite.IntegrationTests; building first..."
+    build_integration_tests
+  fi
+  log "Running ValheimPartySuite.IntegrationTests (5-mod AppDomain marathon fuzz + cross-DLL Cecil audit)..."
+  MANAGED_DIR="${MANAGED_DIR}" dotnet test "${INTEGRATION_TEST_CSPROJ}" -c Release --no-build --disable-build-servers -v:minimal
+}
+
 cmd_test() {
   local mod="all"
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub|integration)"
         mod="$2"
         shift 2
         ;;
@@ -437,6 +473,9 @@ cmd_test() {
   fi
   if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
     test_one partyhub
+  fi
+  if [[ "$mod" == "integration" ]] || [[ "$mod" == "all" && -f "${INTEGRATION_TEST_CSPROJ}" ]]; then
+    test_integration_tests
   fi
   log "All tests passed (--mod ${mod})."
 }
@@ -509,6 +548,7 @@ cmd_package() {
     esac
   done
   validate_mod "$mod"
+  [[ "$mod" != "integration" ]] || die "--mod integration is only supported for 'build' and 'test'."
 
   if [[ "$mod" == "all" || "$mod" == "prophunt" ]]; then
     package_one prophunt
@@ -693,6 +733,7 @@ cmd_publish_thunderstore() {
     esac
   done
   validate_mod "$mod"
+  [[ "$mod" != "integration" ]] || die "--mod integration is only supported for 'build' and 'test'."
 
   if [[ "$dry_run" -eq 0 && -z "${TCLI_AUTH_TOKEN:-}" ]]; then
     echo "[party-mods][ERROR] TCLI_AUTH_TOKEN is not set." >&2
@@ -843,6 +884,7 @@ cmd_launch_macos() {
     esac
   done
   validate_mod "$mod"
+  [[ "$mod" != "integration" ]] || die "--mod integration is only supported for 'build' and 'test'."
 
   if [[ "$build_first" -eq 1 ]]; then
     if [[ "$mod" == "all" || "$mod" == "prophunt" ]]; then
@@ -1453,6 +1495,19 @@ PodiumSeconds = 15
 ## Trigger native Valheim Player.StartEmote celebrations on clients during the Victory Podium ceremony.
 EnablePodiumEmotes = true
 
+[Scoring]
+
+## Double Viking Crown payouts on the final leg of multi-leg playlists for comeback excitement.
+FinalLegDoubleCrowns = true
+
+## Award bonus Viking Crowns to players who defeat or outplace the current overall Crown Leader.
+CrownLeaderBounty = true
+
+[UI]
+
+## Display the floating 3D Viking Leader Crown above the current overall standings leader.
+EnableLeaderCrown = true
+
 [Permissions]
 
 ## Optional comma-separated list of additional Steam64 or Steam_<id64> IDs allowed to control playlists and reset standings.
@@ -1496,6 +1551,7 @@ cmd_stage_server() {
   done
 
   validate_mod "$mod"
+  [[ "$mod" != "integration" ]] || die "--mod integration is only supported for 'build' and 'test'."
   if [[ -z "$target_dir" ]]; then
     die "Missing <target-dir>. Example: ./scripts/party-mods.sh stage-server ./server-config/bepinex --mod all"
   fi

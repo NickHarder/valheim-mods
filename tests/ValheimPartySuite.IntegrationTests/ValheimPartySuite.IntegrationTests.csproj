@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>latest</LangVersion>
+    <Nullable>annotations</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <DefineConstants>$(DefineConstants);UNIT_TESTS;SUITE_INTEGRATION_TESTS</DefineConstants>
+    <WorkspaceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))</WorkspaceRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+
+  <!-- Link all 5 mods' REAL pure-C# coordination bus, bridge, ledger, barrier, vote, doctor & recap sources -->
+  <ItemGroup>
+    <!-- ValheimPartyHub Core -->
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyHubEnums.cs" Link="Linked/PartyHub/PartyHubEnums.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyHubModels.cs" Link="Linked/PartyHub/PartyHubModels.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyHubJson.cs" Link="Linked/PartyHub/PartyHubJson.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyAppDomainBus.cs" Link="Linked/PartyHub/PartyAppDomainBus.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/VikingCrownLedger.cs" Link="Linked/PartyHub/VikingCrownLedger.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyIntermissionBarrier.cs" Link="Linked/PartyHub/PartyIntermissionBarrier.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyPlaylistEngine.cs" Link="Linked/PartyHub/PartyPlaylistEngine.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyDoctorAnalyzer.cs" Link="Linked/PartyHub/PartyDoctorAnalyzer.cs" />
+    <Compile Include="../../valheim-party-hub/src/ValheimPartyHub/Core/PartyNightRecapExporter.cs" Link="Linked/PartyHub/PartyNightRecapExporter.cs" />
+
+    <!-- Real PartyHubBridge.cs adapters from ALL 4 gamemode mods (distinct namespaces, zero Unity deps) -->
+    <Compile Include="../../valheim-prop-hunt/src/ValheimPropHunt/Core/PartyHubBridge.cs" Link="Linked/PropHunt/PartyHubBridge.cs" />
+    <Compile Include="../../valheim-ttt/src/ValheimTTT/Core/PartyHubBridge.cs" Link="Linked/TTT/PartyHubBridge.cs" />
+    <Compile Include="../../valheim-flood/src/ValheimFlood/Core/FloodEnums.cs" Link="Linked/Flood/FloodEnums.cs" />
+    <Compile Include="../../valheim-flood/src/ValheimFlood/Core/PartyHubBridge.cs" Link="Linked/Flood/PartyHubBridge.cs" />
+    <Compile Include="../../valheim-deathrun/src/ValheimDeathrun/Core/DeathrunEnums.cs" Link="Linked/Deathrun/DeathrunEnums.cs" />
+    <Compile Include="../../valheim-deathrun/src/ValheimDeathrun/Core/PartyHubBridge.cs" Link="Linked/Deathrun/PartyHubBridge.cs" />
+  </ItemGroup>
+</Project>

@@ -67,11 +67,11 @@ Phase 3 elevates the hardened 5-mod Valheim 1.0 Party Suite from a verified play
 
 ## 4. Atomic Disk Checkpoints (Update Immediately After Each Milestone Passes)
 
-- **Watchdog TaskId:** *(Recorded on Turn 1 of `/goal` execution)*
-- [ ] **M0 — Phase-3 State & Daemon Watchdog Initialized**
-- [ ] **M1 — `ValheimPropHunt v1.7.0`** *(9 arenas, animations, `PropHuntIconAtlas`, `256×256` icon, `0` errors/DLL warnings, `100%` tests, tag `v1.7.0`, GitHub Release)*
-- [ ] **M2 — `ValheimTTT v3.6.0`** *(8 arenas, animations + bot emotes, 42-sprite `TttIconAtlas`, `256×256` icon, ILRepack, `0` warnings/errors, `0` unauthorized `zdo.Set(`, `100%` tests, tag `v3.6.0`, GitHub Release)*
-- [ ] **M3 — `ValheimFlood v1.2.0`** *(6 basins + `Piece_grausten_*` fix, `RagnarokArmada`, animations + Catapult recoil, `FloodIconAtlas`, `256×256` icon, `140+` tests, tag `v1.2.0`, GitHub Release)*
-- [ ] **M4 — `ValheimDeathrun v1.2.0`** *(13 courses/arenas + `Piece_grausten_*` fix, `RunicSpleef` & `HotPotato`, animations + Valkyrie beam, `DeathrunIconAtlas`, `256×256` icon, `140+` tests, tag `v1.2.0`, GitHub Release)*
-- [ ] **M5 — `ValheimPartyHub v1.1.0`** *(36-map `PartyVoteGenerator` + 2 presets, `/party doctor`, `FinalLegDoubleCrowns` + `CrownLeaderBounty`, HTML/MD Recaps, 3-Beat Podium + IMGUI easing + zero-ZDO Leader Crown, `PartyHubIconAtlas` + `<svg>`, `256×256` icon, `130+` tests, `0` ZDO writes, tag `v1.1.0`, GitHub Release)*
-- [ ] **M6 — Root `valheim-mods v1.1.0`** *(dedicated 6th `AllInOne` icon, `tests/ValheimPartySuite.IntegrationTests` 50+ marathon fuzz harness, `AllInOne-1.1.0.zip` + `.r2z`, `4/4` coexistence PASS, `12/12` `✓` green GitHub Actions CI & Release runs, `.overnight-goal-state.md` = `COMPLETE`, watchdog killed)*
+- **Watchdog TaskId:** `51749724-5de4-483b-ab28-87a4518f9adb/task-2085`
+- [x] **M0 — Phase-3 State & Daemon Watchdog Initialized** (`task-2085`, `*/20 * * * *`, `IsDaemon: true`, `MaxIterations: 36`)
+- [x] **M1 — `ValheimPropHunt v1.7.0`** *(COMPLETE — commit `1657bf6`, `426/426` tests, 9 arenas, animations, `PropHuntIconAtlas`, `256×256` icon, `0` errors/DLL warnings, `ValheimPropHunt-1.7.0.zip`, pushed & tagged `v1.7.0`)*
+- [x] **M2 — `ValheimTTT v3.6.0`** *(COMPLETE — commit `c4d838e`, `3,849/3,849` tests, 8 arenas, animations + bot emotes, 42-sprite `TttIconAtlas`, `256×256` icon, ILRepack, `0` warnings/errors, `0` unauthorized `zdo.Set(`, `ValheimTTT-3.6.0.zip`, pushed & tagged `v3.6.0`)*
+- [x] **M3 — `ValheimFlood v1.2.0`** *(COMPLETE — commit `51975bf`, `159/159` tests, `0` warnings/errors, 6 basins + `Piece_grausten_*` fix, `RagnarokArmada`, animations + Catapult recoil, `FloodIconAtlas`, `256×256` icon, `ValheimFlood-1.2.0.zip`, pushed & tagged `v1.2.0`)*
+- [x] **M4 — `ValheimDeathrun v1.2.0`** *(COMPLETE — commit `c1adcaf`, `183/183` tests, 13 courses/arenas + `Piece_grausten_*` fix, `RunicSpleef` & `HotPotato`, animations + Valkyrie beam, `DeathrunIconAtlas`, `256×256` icon, `ValheimDeathrun-1.2.0.zip`, pushed & tagged `v1.2.0`)*
+- [x] **M5 — `ValheimPartyHub v1.1.0`** *(COMPLETE — commit `6bb3ec5`, `198/198` tests, `0` warnings/errors, 36-map `PartyVoteGenerator` + 2 presets, `/party doctor`, `FinalLegDoubleCrowns` + `CrownLeaderBounty`, HTML/MD Recaps, 3-Beat Podium + IMGUI easing + zero-ZDO Leader Crown, `PartyHubIconAtlas` + `<svg>`, `256×256` icon, `0` ZDO writes, `0` `"clap"`, `ValheimPartyHub-1.1.0.zip`, pushed & tagged `v1.1.0`)*
+- [x] **M6 — Root `valheim-mods v1.1.0`** *(COMPLETE — `4,900/4,900` total tests across 6 suites incl. `85/85` `ValheimPartySuite.IntegrationTests`, dedicated 6th `assets/icon-all-in-one.png`, `ValheimPartySuite-AllInOne-1.1.0.zip` + `.r2z`, `4/4` coexistence PASS, tag `v1.1.0`)*

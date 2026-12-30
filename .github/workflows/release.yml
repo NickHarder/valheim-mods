@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Optional release tag (e.g. v1.0.1) to publish a GitHub Release on manual dispatch'
+        description: 'Optional release tag (e.g. v1.1.0) to publish a GitHub Release on manual dispatch'
         required: false
         default: ''
 
@@ -58,23 +58,24 @@ jobs:
       - name: Lint workspace scripts
         run: |
           bash -n scripts/*.sh
-          python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py
+          python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py scripts/generate-suite-icons.py
 
       - name: Fetch Valheim 1.0 Managed DLLs (anonymous DepotDownloader)
         run: bash scripts/fetch-valheim-managed.sh --force
 
-      - name: Restore NuGet packages (all 5 solutions)
+      - name: Restore NuGet packages (all 5 solutions + suite integration harness)
         run: |
           dotnet restore valheim-prop-hunt/ValheimPropHunt.sln
           dotnet restore valheim-ttt/ValheimTTT.sln
           dotnet restore valheim-flood/ValheimFlood.sln
           dotnet restore valheim-deathrun/ValheimDeathrun.sln
           dotnet restore valheim-party-hub/ValheimPartyHub.sln
+          dotnet restore tests/ValheimPartySuite.IntegrationTests/ValheimPartySuite.IntegrationTests.csproj
 
-      - name: Build all 5 mods (Release)
+      - name: Build all 5 mods + suite integration harness (Release)
         run: ./scripts/party-mods.sh build --mod all
 
-      - name: Test all 5 mods (Release + Mono.Cecil Valheim 1.0 audits)
+      - name: Test all 5 mods + ValheimPartySuite.IntegrationTests (Release + Mono.Cecil Valheim 1.0 audits)
         run: ./scripts/party-mods.sh test --mod all
 
       - name: Package Thunderstore archives (all 5 mods)
@@ -129,7 +130,7 @@ jobs:
             ## 1-Click Friend Onboarding Downloads
 
             - **100% Offline All-in-One Zip (`r2modman` / `Gale` -> Settings -> Import local mod):**
-              `ValheimPartySuite-AllInOne-1.0.1.zip`
+              `ValheimPartySuite-AllInOne-1.1.0.zip`
             - **1-Click `r2modman` / `Gale` `.r2z` Profile (`Import / Update -> From file`):**
               `ValheimPartyNight-Profile.r2z`
 

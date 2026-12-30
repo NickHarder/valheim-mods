@@ -78,9 +78,9 @@ $ThunderstoreJotunnVersionApi = "https://thunderstore.io/api/experimental/packag
 $ThunderstoreBepInExApi = "https://thunderstore.io/api/experimental/package/denikson/BepInExPack_Valheim/"
 $ThunderstoreJotunnApi = "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/"
 $SuiteAllInOneZipPattern = "ValheimPartySuite-AllInOne-*.zip"
-$SuiteAllInOneReleaseUrl = "https://github.com/NickHarder/valheim-mods/releases/latest/download/ValheimPartySuite-AllInOne-1.0.1.zip"
+$SuiteAllInOneReleaseUrl = "https://github.com/NickHarder/valheim-mods/releases/latest/download/ValheimPartySuite-AllInOne-1.1.0.zip"
 $SuiteAllInOneShaUrl = "$SuiteAllInOneReleaseUrl.sha256"
-$UserAgent = "ValheimPartyMods-WindowsInstaller/1.2"
+$UserAgent = "ValheimPartyMods-WindowsInstaller/1.3"
 
 $WorkspaceRoot = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
     Split-Path -Parent $PSScriptRoot
@@ -612,7 +612,7 @@ function Install-SuiteAllInOneBundle {
     if ($BundleSource.Kind -eq "GitHubSuiteBundle") {
         $dlDir = Join-Path $TempDir "suite-allinone"
         New-Item -ItemType Directory -Path $dlDir -Force | Out-Null
-        $bundleZipPath = Join-Path $dlDir "ValheimPartySuite-AllInOne-1.0.1.zip"
+        $bundleZipPath = Join-Path $dlDir "ValheimPartySuite-AllInOne-1.1.0.zip"
         Write-Info "Submodules not built locally; downloading All-in-One Suite Bundle from GitHub Releases..."
         Invoke-WebRequest -Uri $BundleSource.Path -OutFile $bundleZipPath -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
 
@@ -845,6 +845,19 @@ PodiumSeconds = 15
 
 ## Trigger native Valheim Player.StartEmote celebrations on clients during the Victory Podium ceremony.
 EnablePodiumEmotes = true
+
+[Scoring]
+
+## Doubles placement Viking Crowns on the final leg of any playlist with 3 or more legs.
+FinalLegDoubleCrowns = true
+
+## Awards +1 Bounty Crown to any non-leader who places #1 ahead of the entering #1 All-Night Leader.
+CrownLeaderBounty = true
+
+[UI]
+
+## Render a zero-ZDO floating 3D golden Viking Crown above the #1 All-Night Leader in the survival hub.
+EnableLeaderCrown = true
 
 [Permissions]
 
@@ -1225,12 +1238,12 @@ try {
     Write-Host ""
     if ($Mods -eq "All") {
         Write-Host " 5-Mod Party Suite Controls (ZERO DLL swapping required!):" -ForegroundColor Cyan
-        Write-Host "   [F2]  Party Night Hub — 1-click Variety Playlists, 10s Bifrost Intermission & Viking Crowns (/party)"
+        Write-Host "   [F2]  Party Night Hub — 1-click Variety Playlists, /party doctor, Comeback Crowns & HTML/MD Recaps (/party)"
         Write-Host "         ([Shift+F2] passes through to vanilla Valheim ConnectPanel network diagnostics)"
-        Write-Host "   [F4]  Prop Hunt Menu  — 12 modes incl. Guess Who & AI 2.0 (/ph start, /ph practice hider)"
-        Write-Host "   [F6]  ValheimTTT Menu — activates via [F2] Party Hub on PartyWorld, TTT_* worlds, or /ttt_enable"
-        Write-Host "   [F7]  Flood Menu      — Viking Boat-Build, Drakkar Ship Wars & 6 Naval Twists (/flood start)"
-        Write-Host "   [F8]  Deathrun Menu   — Loki's Gauntlet, Draugr Siege & Knockback Derby (/dr start)"
+        Write-Host "   [F4]  Prop Hunt Menu  — 12 modes incl. Guess Who, 9 sky arenas & AI 2.0 (/ph start, /ph practice hider)"
+        Write-Host "   [F6]  ValheimTTT Menu — 8 arenas, 42-sprite icon atlas; activates via [F2] Party Hub, TTT_* worlds, or /ttt_enable"
+        Write-Host "   [F7]  Flood Menu      — 6 Sky Basins, Drakkar Ship Wars & Ragnarok Armada co-op (/flood start)"
+        Write-Host "   [F8]  Deathrun Menu   — Loki's Gauntlet, Draugr Siege, Knockback Derby, Runic Spleef & Hot Potato (/dr start)"
     } elseif ($Mods -eq "PartyHub") {
         Write-Host " In-Game Controls: Press [F2] for the Party Night Hub ([Shift+F2] = vanilla ConnectPanel), or type /party." -ForegroundColor Cyan
     } elseif ($Mods -eq "PropHunt") {
