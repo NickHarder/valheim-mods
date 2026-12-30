@@ -6,7 +6,12 @@ server-config/
 server-data/
 bin/
 obj/
+/dist/
 dist/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
 *.user
 .vs/
 .idea/

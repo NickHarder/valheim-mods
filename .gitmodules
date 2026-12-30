@@ -18,3 +18,8 @@
 	url = https://github.com/NickHarder/valheim-deathrun.git
 	branch = main
 	ignore = dirty
+[submodule "valheim-party-hub"]
+	path = valheim-party-hub
+	url = https://github.com/NickHarder/valheim-party-hub.git
+	branch = main
+	ignore = dirty

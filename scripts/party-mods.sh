@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Unified CLI for building, testing, packaging, launching (macOS), and staging
-# dedicated servers for the 4-Mod Valheim 1.0 Party Mods Suite:
-# ValheimPropHunt (v1.5.0), ValheimTTT (v3.4.0), ValheimFlood (v1.0.0), and ValheimDeathrun (v1.0.0).
+# Unified CLI for building, testing, packaging, bundling, launching (macOS), and staging
+# dedicated servers for the 5-Mod Valheim 1.0 Party Mods Suite:
+# ValheimPropHunt, ValheimTTT, ValheimFlood, ValheimDeathrun, and ValheimPartyHub.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -12,6 +12,7 @@ PH_DIR="${ROOT_DIR}/valheim-prop-hunt"
 TTT_DIR="${ROOT_DIR}/valheim-ttt"
 FLOOD_DIR="${ROOT_DIR}/valheim-flood"
 DR_DIR="${ROOT_DIR}/valheim-deathrun"
+PHUB_DIR="${ROOT_DIR}/valheim-party-hub"
 MANAGED_DIR_DEFAULT="${ROOT_DIR}/.valheim-server/valheim_server_Data/Managed"
 MANAGED_DIR="${MANAGED_DIR:-${MANAGED_DIR_DEFAULT}}"
 
@@ -19,12 +20,15 @@ PH_SLN="${PH_DIR}/ValheimPropHunt.sln"
 TTT_SLN="${TTT_DIR}/ValheimTTT.sln"
 FLOOD_SLN="${FLOOD_DIR}/ValheimFlood.sln"
 DR_SLN="${DR_DIR}/ValheimDeathrun.sln"
+PHUB_SLN="${PHUB_DIR}/ValheimPartyHub.sln"
 PH_DLL="${PH_DIR}/src/ValheimPropHunt/bin/Release/net48/ValheimPropHunt.dll"
 TTT_DLL="${TTT_DIR}/src/ValheimTTT/bin/Release/net48/ValheimTTT.dll"
 FLOOD_DLL="${FLOOD_DIR}/src/ValheimFlood/bin/Release/net48/ValheimFlood.dll"
 DR_DLL="${DR_DIR}/src/ValheimDeathrun/bin/Release/net48/ValheimDeathrun.dll"
+PHUB_DLL="${PHUB_DIR}/src/ValheimPartyHub/bin/Release/net48/ValheimPartyHub.dll"
 FLOOD_TEST_CSPROJ="${FLOOD_DIR}/tests/ValheimFlood.Tests/ValheimFlood.Tests.csproj"
 DR_TEST_CSPROJ="${DR_DIR}/tests/ValheimDeathrun.Tests/ValheimDeathrun.Tests.csproj"
+PHUB_TEST_CSPROJ="${PHUB_DIR}/tests/ValheimPartyHub.Tests/ValheimPartyHub.Tests.csproj"
 
 VALHEIM_APP_PATH="${VALHEIM_APP_PATH:-${HOME}/Library/Application Support/Steam/steamapps/common/Valheim/Valheim.app}"
 PROFILE_DIR="${PROFILE_DIR:-${ROOT_DIR}/.valheim-macos-profile}"
@@ -46,8 +50,8 @@ die() {
 usage() {
   cat <<'EOF'
 Valheim Party Mods — Unified Workspace CLI
-Manages the 4-Mod Valheim 1.0 Party Mods Suite individually or together:
-  ValheimPropHunt (v1.5.0), ValheimTTT (v3.4.0), ValheimFlood (v1.0.0), ValheimDeathrun (v1.0.0)
+Manages the 5-Mod Valheim 1.0 Party Mods Suite individually or together:
+  ValheimPropHunt, ValheimTTT, ValheimFlood, ValheimDeathrun, ValheimPartyHub
 
 Usage:
   ./scripts/party-mods.sh <command> [options]
@@ -57,41 +61,48 @@ Commands:
       Fetch Valheim 1.0 Managed DLLs into .valheim-server/valheim_server_Data/Managed
       (or copy from an existing local Steam Valheim install).
 
-  build [--mod all|prophunt|ttt|flood|deathrun]
+  build [--mod all|prophunt|ttt|flood|deathrun|partyhub]
       Build Release binaries against the shared MANAGED_DIR.
 
-  test [--mod all|prophunt|ttt|flood|deathrun]
+  test [--mod all|prophunt|ttt|flood|deathrun|partyhub]
       Run dotnet test -c Release --no-build (automatically builds first if Release
       outputs are missing), including Mono.Cecil Valheim 1.0 API audits.
 
-  package [--mod all|prophunt|ttt|flood|deathrun]
+  package [--mod all|prophunt|ttt|flood|deathrun|partyhub]
       Build verified POSIX Thunderstore release archives:
         - valheim-prop-hunt/dist/ValheimPropHunt-<ver>.zip (+ .sha256)
         - valheim-ttt/dist/ValheimTTT-<ver>.zip (+ .sha256)
         - valheim-flood/dist/ValheimFlood-<ver>.zip (+ .sha256)
         - valheim-deathrun/dist/ValheimDeathrun-<ver>.zip (+ .sha256)
+        - valheim-party-hub/dist/ValheimPartyHub-<ver>.zip (+ .sha256)
+
+  bundle-party-pack [--suite-version <ver>] [--out-dir <dir>]
+      Build and self-verify both 1-click Friend Bundles into root dist/:
+        - dist/ValheimPartySuite-AllInOne-1.0.0.zip (+ .sha256)
+        - dist/ValheimPartyNight-Profile.r2z (+ .sha256)
 
   verify-coexistence
-      Verify zero hotkey/RPC/ZDO collisions, 4-quadrant 2D sky-arena/holding-room
-      spatial isolation, shared AppDomain mutex, Thunderstore archive parity, and
-      4-mod staging cleanly into BepInEx/plugins/.
+      Verify zero hotkey/RPC/ZDO collisions (31 unique hotkeys across 5 mods),
+      4-quadrant 2D sky-arena/holding-room spatial isolation, shared AppDomain
+      mutex & PartyHub provider bus, Thunderstore archive + friend bundle parity,
+      and 5-mod staging cleanly into BepInEx/plugins/.
 
-  publish-thunderstore [--mod all|prophunt|ttt|flood|deathrun] [--dry-run]
+  publish-thunderstore [--mod all|prophunt|ttt|flood|deathrun|partyhub] [--dry-run]
       Verify Thunderstore readiness (thunderstore.toml, manifest.json,
       CHANGELOG.md, README.md, icon.png, dist zip) and publish via tcli.
       Pass --dry-run to inspect readiness without requiring TCLI_AUTH_TOKEN.
 
-  launch-macos [--mod all|prophunt|ttt|flood|deathrun] [--build] [--refresh] [--dry-run]
+  launch-macos [--mod all|prophunt|ttt|flood|deathrun|partyhub] [--build] [--refresh] [--dry-run]
                [--arch auto|native|x86_64|arm64] [-- <extra Valheim args>]
       Launch non-destructive .valheim-macos-profile/ValheimModded.app with Prop Hunt,
-      TTT, Flood, Deathrun, or ALL 4 mods loaded together (never modifies vanilla Steam Valheim.app).
+      TTT, Flood, Deathrun, PartyHub, or ALL 5 mods loaded together (never modifies vanilla Steam Valheim.app).
 
-  stage-server <target-dir> [--mod all|prophunt|ttt|flood|deathrun] [--force]
+  stage-server <target-dir> [--mod all|prophunt|ttt|flood|deathrun|partyhub] [--force]
       Stage BepInEx/plugins DLLs (ValheimPropHunt, ValheimTTT, ValheimFlood,
-      ValheimDeathrun, Jotunn if cached) and starter configs into <target-dir>
-      (accepts either server root or .../BepInEx).
+      ValheimDeathrun, ValheimPartyHub, Jotunn if cached) and starter configs
+      into <target-dir> (accepts either server root or .../BepInEx).
       When --mod all is used, writes com.valheimttt.mod.cfg with
-      WorldActivationMode = TttWorldNamesOnly so all 4 mods coexist on one server.
+      WorldActivationMode = TttWorldNamesOnly so all 5 mods coexist on one server.
 
   help, --help, -h
       Show this help message.
@@ -101,6 +112,7 @@ Examples:
   ./scripts/party-mods.sh build --mod all
   ./scripts/party-mods.sh test --mod all
   ./scripts/party-mods.sh package --mod all
+  ./scripts/party-mods.sh bundle-party-pack
   ./scripts/party-mods.sh verify-coexistence
   ./scripts/party-mods.sh publish-thunderstore --mod all --dry-run
   ./scripts/party-mods.sh launch-macos --mod all --dry-run
@@ -112,8 +124,8 @@ EOF
 validate_mod() {
   local mod="$1"
   case "$mod" in
-    all|prophunt|ttt|flood|deathrun) return 0 ;;
-    *) die "Invalid --mod value '${mod}'. Expected: all, prophunt, ttt, flood, or deathrun." ;;
+    all|prophunt|ttt|flood|deathrun|partyhub) return 0 ;;
+    *) die "Invalid --mod value '${mod}'. Expected: all, prophunt, ttt, flood, deathrun, or partyhub." ;;
   esac
 }
 
@@ -155,6 +167,7 @@ find_local_jotunn_dll() {
     "${TTT_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${FLOOD_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${DR_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
+    "${PHUB_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${HOME}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${PROFILE_DIR}/BepInEx/plugins/Jotunn/Jotunn.dll"
     "${PH_DIR}/.valheim-macos-profile/BepInEx/plugins/Jotunn/Jotunn.dll"
@@ -263,6 +276,10 @@ build_one() {
       log "Building ValheimDeathrun (Release) with MANAGED_DIR=${MANAGED_DIR}..."
       MANAGED_DIR="${MANAGED_DIR}" dotnet build "${DR_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
       ;;
+    partyhub)
+      log "Building ValheimPartyHub (Release) with MANAGED_DIR=${MANAGED_DIR}..."
+      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${PHUB_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      ;;
   esac
 }
 
@@ -271,7 +288,7 @@ cmd_build() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
         mod="$2"
         shift 2
         ;;
@@ -297,6 +314,9 @@ cmd_build() {
   fi
   if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
     build_one deathrun
+  fi
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    build_one partyhub
   fi
   log "Build complete (--mod ${mod})."
 }
@@ -344,6 +364,15 @@ test_one() {
       log "Running ValheimDeathrun test suite (Release, --no-build)..."
       MANAGED_DIR="${MANAGED_DIR}" dotnet test "${DR_TEST_CSPROJ}" -c Release --no-build --disable-build-servers -v:minimal
       ;;
+    partyhub)
+      local test_dll="${PHUB_DIR}/tests/ValheimPartyHub.Tests/bin/Release/net8.0/ValheimPartyHub.Tests.dll"
+      if [[ ! -f "${PHUB_DLL}" || ! -f "${test_dll}" ]]; then
+        log "Release test outputs missing for ValheimPartyHub; building first..."
+        build_one partyhub
+      fi
+      log "Running ValheimPartyHub test suite (Release, --no-build)..."
+      MANAGED_DIR="${MANAGED_DIR}" dotnet test "${PHUB_TEST_CSPROJ}" -c Release --no-build --disable-build-servers -v:minimal
+      ;;
   esac
 }
 
@@ -352,7 +381,7 @@ cmd_test() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
         mod="$2"
         shift 2
         ;;
@@ -378,6 +407,9 @@ cmd_test() {
   fi
   if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
     test_one deathrun
+  fi
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    test_one partyhub
   fi
   log "All tests passed (--mod ${mod})."
 }
@@ -420,6 +452,14 @@ package_one() {
       log "Packaging ValheimDeathrun Thunderstore archive (--verify-versions)..."
       python3 "${DR_DIR}/scripts/package-thunderstore.py" --verify-versions
       ;;
+    partyhub)
+      if [[ ! -f "${PHUB_DLL}" ]]; then
+        log "ValheimPartyHub.dll not built yet; building Release first..."
+        build_one partyhub
+      fi
+      log "Packaging ValheimPartyHub Thunderstore archive (--verify-versions)..."
+      python3 "${PHUB_DIR}/scripts/package-thunderstore.py" --verify-versions
+      ;;
   esac
 }
 
@@ -428,7 +468,7 @@ cmd_package() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
         mod="$2"
         shift 2
         ;;
@@ -455,7 +495,17 @@ cmd_package() {
   if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
     package_one deathrun
   fi
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    package_one partyhub
+  fi
   log "Packaging complete (--mod ${mod})."
+}
+
+# ==============================================================================
+# Subcommand: bundle-party-pack
+# ==============================================================================
+cmd_bundle_party_pack() {
+  python3 "${ROOT_DIR}/scripts/build-party-bundle.py" "$@"
 }
 
 # ==============================================================================
@@ -507,6 +557,11 @@ publish_one_thunderstore() {
       mod_dir="${DR_DIR}"
       mod_name="ValheimDeathrun"
       repo_slug="NickHarder/valheim-deathrun"
+      ;;
+    partyhub)
+      mod_dir="${PHUB_DIR}"
+      mod_name="ValheimPartyHub"
+      repo_slug="NickHarder/valheim-party-hub"
       ;;
   esac
 
@@ -593,7 +648,7 @@ cmd_publish_thunderstore() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
         mod="$2"
         shift 2
         ;;
@@ -629,6 +684,9 @@ cmd_publish_thunderstore() {
     if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
       echo "  gh secret set TCLI_AUTH_TOKEN -R NickHarder/valheim-deathrun" >&2
     fi
+    if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+      echo "  gh secret set TCLI_AUTH_TOKEN -R NickHarder/valheim-party-hub" >&2
+    fi
     echo "" >&2
     echo "Or inspect package readiness offline with:" >&2
     echo "  ./scripts/party-mods.sh publish-thunderstore --mod ${mod} --dry-run" >&2
@@ -646,6 +704,9 @@ cmd_publish_thunderstore() {
   fi
   if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
     publish_one_thunderstore deathrun "$dry_run"
+  fi
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    publish_one_thunderstore partyhub "$dry_run"
   fi
 
   if [[ "$dry_run" -eq 1 ]]; then
@@ -718,7 +779,7 @@ cmd_launch_macos() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
         mod="$2"
         shift 2
         ;;
@@ -768,6 +829,9 @@ cmd_launch_macos() {
     fi
     if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
       build_one deathrun
+    fi
+    if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+      build_one partyhub
     fi
     refresh=1
   fi
@@ -851,6 +915,8 @@ cmd_launch_macos() {
   local flood_dest_dll="${flood_dest_dir}/ValheimFlood.dll"
   local dr_dest_dir="${PROFILE_DIR}/BepInEx/plugins/ValheimDeathrun"
   local dr_dest_dll="${dr_dest_dir}/ValheimDeathrun.dll"
+  local phub_dest_dir="${PROFILE_DIR}/BepInEx/plugins/ValheimPartyHub"
+  local phub_dest_dll="${phub_dest_dir}/ValheimPartyHub.dll"
 
   if [[ "$mod" == "all" || "$mod" == "prophunt" ]]; then
     if ! stage_mod_dll "ValheimPropHunt" "${PH_DLL}" "${PH_DIR}/dist" "ValheimPropHunt-*.zip" "plugins/ValheimPropHunt/ValheimPropHunt.dll" "${ph_dest_dir}" "ValheimPropHunt.dll"; then
@@ -893,6 +959,17 @@ cmd_launch_macos() {
     if [[ -f "${dr_dest_dll}" ]]; then
       rm -f "${dr_dest_dll}"
       log "Removed ValheimDeathrun.dll from profile (--mod ${mod})."
+    fi
+  fi
+
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    if ! stage_mod_dll "ValheimPartyHub" "${PHUB_DLL}" "${PHUB_DIR}/dist" "ValheimPartyHub-*.zip" "plugins/ValheimPartyHub/ValheimPartyHub.dll" "${phub_dest_dir}" "ValheimPartyHub.dll"; then
+      warn "ValheimPartyHub.dll not found in build output or dist/. Run './scripts/party-mods.sh build --mod partyhub'."
+    fi
+  else
+    if [[ -f "${phub_dest_dll}" ]]; then
+      rm -f "${phub_dest_dll}"
+      log "Removed ValheimPartyHub.dll from profile (--mod ${mod})."
     fi
   fi
 
@@ -1039,19 +1116,32 @@ cmd_launch_macos() {
       print_status_line "ValheimDeathrun.dll" "EXCLUDED" "not loaded for --mod ${mod}"
     fi
 
+    if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+      if [[ -f "${phub_dest_dll}" ]]; then
+        print_status_line "ValheimPartyHub.dll" "OK" "${phub_dest_dll} (sha256:$(sha256_short "${phub_dest_dll}"))"
+      else
+        print_status_line "ValheimPartyHub.dll" "PENDING" "${phub_dest_dll}"
+      fi
+    else
+      print_status_line "ValheimPartyHub.dll" "EXCLUDED" "not loaded for --mod ${mod}"
+    fi
+
     echo ""
     echo "In-Game Hotkeys:"
+    if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+      echo "  [F2] ValheimPartyHub Hub  |  /party start variety  |  [Shift+F2] Vanilla ConnectPanel"
+    fi
     if [[ "$mod" == "all" || "$mod" == "prophunt" ]]; then
-      echo "  [F4] Prop Hunt Menu      |  /ph practice hider  |  /ph start"
+      echo "  [F4] Prop Hunt Menu       |  /ph practice hider    |  /ph start"
     fi
     if [[ "$mod" == "all" || "$mod" == "ttt" ]]; then
-      echo "  [F6] ValheimTTT Menu     |  Use a TTT_* world (or /ttt_enable) to start TTT"
+      echo "  [F6] ValheimTTT Menu      |  Use a TTT_* world, /ttt_enable, or [F2] PartyHub"
     fi
     if [[ "$mod" == "all" || "$mod" == "flood" ]]; then
-      echo "  [F7] ValheimFlood Menu   |  /flood practice  |  /flood start"
+      echo "  [F7] ValheimFlood Menu    |  /flood practice       |  /flood start"
     fi
     if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
-      echo "  [F8] ValheimDeathrun Menu |  /dr practice runner  |  /dr start"
+      echo "  [F8] ValheimDeathrun Menu |  /dr practice runner   |  /dr start"
     fi
     echo "========================================================================"
     exit 0
@@ -1081,6 +1171,9 @@ cmd_launch_macos() {
   fi
   if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
     required+=("${dr_dest_dll}")
+  fi
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    required+=("${phub_dest_dll}")
   fi
 
   local req
@@ -1295,6 +1388,44 @@ EOF
   log "Wrote starter Deathrun config -> ${cfg_path}"
 }
 
+write_partyhub_starter_config() {
+  local cfg_path="$1"
+  local force="$2"
+
+  if [[ -f "$cfg_path" && "$force" -eq 0 ]]; then
+    log "Keeping existing PartyHub config (pass --force to overwrite): ${cfg_path}"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$cfg_path")"
+  cat > "$cfg_path" <<'EOF'
+## Starter server configuration for ValheimPartyHub (com.nharder.valheimpartyhub)
+## Staged by scripts/party-mods.sh — additional settings auto-populate on first server boot.
+
+[Controls]
+
+## Opens the ValheimPartyHub Party Night Command Center modal (default: F2; [Shift+F2] opens vanilla ConnectPanel).
+MenuKey = F2
+
+[Intermission]
+
+## Duration (seconds) of the Bifrost Intermission overlay & 3-card map/twist vote between playlist legs.
+IntermissionSeconds = 10
+
+## Maximum wait (seconds) for human players to finish snapshot restoration (Y < 4500m) before advancing.
+BarrierTimeoutSeconds = 6
+
+[Podium]
+
+## Duration (seconds) to display the Victory Podium ceremony after the final playlist leg.
+PodiumSeconds = 15
+
+## Trigger native local Player.StartEmote celebrations for podium finishers (zero ZDOs spawned).
+EnablePodiumEmotes = true
+EOF
+  log "Wrote starter PartyHub config -> ${cfg_path}"
+}
+
 cmd_stage_server() {
   local mod="all"
   local target_dir=""
@@ -1303,7 +1434,7 @@ cmd_stage_server() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mod)
-        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun)"
+        [[ $# -ge 2 ]] || die "--mod requires a value (all|prophunt|ttt|flood|deathrun|partyhub)"
         mod="$2"
         shift 2
         ;;
@@ -1395,6 +1526,14 @@ cmd_stage_server() {
     write_deathrun_starter_config "${bepinex_dir}/config/com.nharder.valheimdeathrun.cfg" "$force"
   fi
 
+  # Stage PartyHub if selected.
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    if ! stage_mod_dll "ValheimPartyHub" "${PHUB_DLL}" "${PHUB_DIR}/dist" "ValheimPartyHub-*.zip" "plugins/ValheimPartyHub/ValheimPartyHub.dll" "${bepinex_dir}/plugins/ValheimPartyHub" "ValheimPartyHub.dll"; then
+      die "ValheimPartyHub.dll not found. Build first with: ./scripts/party-mods.sh build --mod partyhub"
+    fi
+    write_partyhub_starter_config "${bepinex_dir}/config/com.nharder.valheimpartyhub.cfg" "$force"
+  fi
+
   echo ""
   echo "========================================================================"
   echo " Dedicated Server Staging Complete (--mod ${mod})"
@@ -1418,6 +1557,10 @@ cmd_stage_server() {
   if [[ "$mod" == "all" || "$mod" == "deathrun" ]]; then
     echo "   - ValheimDeathrun : ${bepinex_dir}/plugins/ValheimDeathrun/ValheimDeathrun.dll"
     echo "   - Deathrun cfg    : ${bepinex_dir}/config/com.nharder.valheimdeathrun.cfg"
+  fi
+  if [[ "$mod" == "all" || "$mod" == "partyhub" ]]; then
+    echo "   - ValheimPartyHub : ${bepinex_dir}/plugins/ValheimPartyHub/ValheimPartyHub.dll"
+    echo "   - PartyHub cfg    : ${bepinex_dir}/config/com.nharder.valheimpartyhub.cfg"
   fi
   echo ""
   echo " IMPORTANT — Dedicated Server Launch Rules (DO NOT USE -crossplay):"
@@ -1444,13 +1587,14 @@ cmd_stage_server() {
   fi
   echo ""
   echo " Admin List:"
-  echo "   Add each host's SteamID64 (one per line) to adminlist.txt so /ph, /ttt_*,"
-  echo "   /flood, and /dr commands work in-game."
+  echo "   Add each host's SteamID64 (one per line) to adminlist.txt so /party, /ph,"
+  echo "   /ttt_*, /flood, and /dr commands work in-game."
   if [[ "$mod" == "all" ]]; then
     echo ""
-    echo " 4-Mod Coexistence (WorldActivationMode = TttWorldNamesOnly):"
+    echo " 5-Mod Coexistence (WorldActivationMode = TttWorldNamesOnly):"
+    echo "   - PartyHub  : [F2] or /party  (0 arenas, 0 ZDOs; [Shift+F2] -> vanilla ConnectPanel)"
     echo "   - Prop Hunt : [F4] or /ph     (NE sky sector  4096, 5600,  4096)"
-    echo "   - TTT       : [F6] or /ttt_*  (SW sky sector -4096, 5600, -4096; activates on TTT* worlds or /ttt_enable)"
+    echo "   - TTT       : [F6] or /ttt_*  (SW sky sector -4096, 5600, -4096; TTT* worlds or [F2] PartyHub)"
     echo "   - Flood     : [F7] or /flood  (NW sky sector -4096, 5600,  4096)"
     echo "   - Deathrun  : [F8] or /dr     (SE sky sector  4096, 5600, -4096)"
   fi
@@ -1480,6 +1624,9 @@ case "${SUBCMD}" in
     ;;
   package)
     cmd_package "$@"
+    ;;
+  bundle-party-pack)
+    cmd_bundle_party_pack "$@"
     ;;
   verify-coexistence)
     cmd_verify_coexistence "$@"

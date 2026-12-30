@@ -1,38 +1,101 @@
 # Valheim 1.0 Party Gamemodes Suite
 
-Workspace hub for the complete **4-Mod Valheim 1.0 Party Gamemodes Suite** engineered for PC/Steam friend groups (`Unity 6000.0.x` Mono, `-crossplay` disabled, `BepInExPack_Valheim 5.4.2360`, `JotunnLib 2.30.3`, `HarmonyX 2.10.2`).
+Workspace hub for the complete **5-Mod Valheim 1.0 Party Gamemodes Suite** engineered for PC/Steam friend groups (`Unity 6000.0.x` Mono, `-crossplay` disabled, `BepInExPack_Valheim 5.4.2360`, `JotunnLib 2.30.3`, `HarmonyX 2.10.2`).
 
-All four mods share a single anonymous Valheim 1.0 Managed DLL cache, identical `net48` headless build tooling, **`4,275` passing automated tests** (including full `Mono.Cecil 0.11.6` Valheim 1.0 Harmony & CIL audits), **30 unique zero-overlap hotkeys**, **4 isolated 2D quadrants (`>= 8,192m` apart)**, a single shared **`"ValheimPartyMods.ActiveGamemode"`** AppDomain mutex (`"PropHunt"`, `"TTT"`, `"Flood"`, `"Deathrun"`), and **turnkey 1-command 4-mod setup**.
+All five mods share a single anonymous Valheim 1.0 Managed DLL cache, identical `net48` headless build tooling, full **`Mono.Cecil 0.11.6` Valheim 1.0 Harmony & CIL audit suites**, **31 unique zero-overlap hotkeys**, **4 isolated 2D quadrants (`>= 8,192m` apart) + a zero-ZDO coordinator**, a pure-BCL **`AppDomain` coordination bus** (`"ValheimPartyMods.ActiveGamemode"`, `"ValheimPartyMods.Providers"`, `"ValheimPartyMods.OnRoundCompleted"`), and **1-command Friend Bundling** (`dist/ValheimPartySuite-AllInOne-1.0.0.zip` + `dist/ValheimPartyNight-Profile.r2z`).
 
 ---
 
-## 4-Mod Suite Lineup & Coexistence Matrix — Install All 4 Together!
+## Featured Coordinator: `ValheimPartyHub v1.0.0` (`[F2]`)
 
-**Valheim Prop Hunt (`v1.5.0`)**, **Valheim TTT (`v3.4.0`)**, **Valheim Flood (`v1.0.0`)**, and **Valheim Deathrun (`v1.0.0`)** run side-by-side in the **exact same r2modman/Gale profile or dedicated server** with **zero DLL swapping**, **zero hotkey collisions**, **zero 2D zone/ZDO overlap**, **zero RPC/ZDO prefix conflicts**, and **zero permanent world or character corruption**:
+**`ValheimPartyHub v1.0.0`** (`com.nharder.valheimpartyhub`) is a lightweight, **zero-ZDO** (`0` spawned prefabs, `0` ZDO writes, `0` terrain edits) 5th coordinator mod that turns all 4 gamemodes into one seamless party night:
 
-| Mod | Version | BepInEx GUID | Mutex Token | Host Menu & Chat | Quadrant & Sky Coordinates | RPC / ZDO Prefix | Verified Tests | Core Highlights & Isolation |
+- **Single `[F2]` Party Night Command Center (`[Shift+F2]` Vanilla Pass-Through):** Discovers whichever subset (`0..4`) of Prop Hunt, TTT, Flood, and Deathrun is installed at runtime via pure-BCL `AppDomain` providers — zero compile-time cross-mod DLL dependencies. Holding **`[Shift+F2]`** passes straight through `ConnectPanel.Update()` to vanilla Valheim's network/ping diagnostics panel.
+- **1-Click Variety Playlists & Custom Queues:** Launch **Classic Variety Night**, **Chaos Gauntlet**, **Social Deduction Night**, or a custom multi-leg queue from `[F2]` or `/party`. Automatically skips any uninstalled mod with a clear host notice and **runtime-activates `ValheimTTT` directly on `PartyWorld`** (and cleanly deactivates it afterward) with **zero world swapping**!
+- **10-Second Bifrost Intermission Snapshot-Restore Barrier & 3-Card Map/Twist Vote:** Between every playlist leg, enforces a safe barrier confirming `"ValheimPartyMods.ActiveGamemode" == null` and human inventory restoration / sky-arena exit (`Y < 4500m`, `6s` safety cap) before starting the next leg — while players view live standings and vote **`[1]` / `[2]` / `[3]`** on 3 Next-Leg Map/Twist Cards.
+- **All-Night Viking Crowns & Victory Podium Emotes:** Tracks human-only **Viking Crowns** (`+3` Win/1st, `+2` 2nd–3rd/Winning Team, `+1` Participation, `+1` stackable Round MVP bonus) persisted atomically to `BepInEx/config/ValheimPartyHub/PartyNightStandings.json`, culminating in a **Victory Podium Ceremony** triggering native Valheim 1.0 `Player.StartEmote` celebrations (`cheer`, `flex`, `dance`, `clap`) with zero spawned ZDOs.
+
+---
+
+## 5-Mod Suite Lineup & Coexistence Matrix — Install All 5 Together!
+
+**Valheim Party Hub (`v1.0.0`)**, **Valheim Prop Hunt (`v1.6.0`)**, **Valheim TTT (`v3.5.0`)**, **Valheim Flood (`v1.1.0`)**, and **Valheim Deathrun (`v1.1.0`)** run side-by-side in the **exact same r2modman/Gale profile or dedicated server** with **zero DLL swapping**, **zero hotkey collisions**, **zero 2D zone/ZDO overlap**, **zero RPC/ZDO prefix conflicts**, and **zero permanent world or character corruption**:
+
+| Mod | Version | BepInEx GUID | Mutex Token | Host Menu & Chat | Quadrant & Sky Coordinates | RPC / ZDO Prefix | Hotkeys | Core Highlights & Isolation |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **[Valheim Prop Hunt](./valheim-prop-hunt/)** | **`v1.5.0`** | `com.nharder.valheimprophunt` | `"PropHunt"` | **`[F4]`** / `/ph` | **NE** `(4096, 5600, 4096)` | `PH_*` / `ph_*` | **`397` passing** (`0` errors, `0` DLL warnings) | **12 modes** (10 competitive incl. **Guess Who** crowd stealth + 2 solo practice), **8 sky arenas**, Live Balance Studio (`PropHuntBalance.json` + `/ph profile`), AI Seeker & Hider bots; crash-safe snapshots & ephemeral sky ZDOs. |
-| **[Valheim TTT](./valheim-ttt/)** | **`v3.4.0`** | `com.valheimttt.mod` | `"TTT"` | **`[F6]`** / `/ttt` | **SW** `(-4096, 5600, -4096)` + Holding `(5504, 5200, 5504)` | `TTT_*` / `ttt_*` | **`3,820` passing** (`0` warnings/errors, `0` unauthorized `zdo.Set(`) | Trouble in Terrorist Town with native `2458/UDP` Opus proximity + Traitor radio voice, **40+ items & Valheim siege gadgets**, Live Balance Studio (`WeaponAndGadgetBalance.json` + `/ttt profile`), dynamic anti-cheat ceilings; dormant by default (`WorldActivationMode = TttWorldNamesOnly`). |
-| **[Valheim Flood](./valheim-flood/)** | **`v1.0.0`** | `com.nharder.valheimflood` | `"Flood"` | **`[F7]`** / `/flood` | **NW** `(-4096, 5600, 4096)` (+ NW deep-ocean locator) | `VF_*` / `vf_*` | **`32` passing** (`0` warnings/errors) | **Classic Flood** (Build-a-Raft with server-authoritative BFS buoyancy graph), **Team Flood**, **Drakkar Ship Wars** (NW deep-ocean 4-zone Hull/Mast/Rudder/Powder Keg + kinematic broadside Catapults), **Practice Dockyard** with AI rival rafts, **3 embedded basins**, `FloodBalance.json` Live Balance Studio. |
-| **[Valheim Deathrun](./valheim-deathrun/)** | **`v1.0.0`** | `com.nharder.valheimdeathrun` | `"Deathrun"` | **`[F8]`** / `/dr` | **SE** `(4096, 5600, -4096)` | `DR_*` / `dr_*` | **`26` passing** (`0` warnings/errors) | **Loki's Gauntlet** (6 Valheim 1.0 trap archetypes, native `GrapplingPoint` & `m_iceShoes`, 4 Finale Duels, Speedrun PBs, AI bots), **Draugr Barricade Siege** (`60s` Fortify / `180s` Midnight Storm 4-wave + 4 Playable Undead classes / `25s` Extraction), **Ice-Skate & Basalt Knockback Derby** (`BombSiege` MelonBombs + `BombLava` saves), **5 embedded courses**, `DeathrunBalance.json` Live Balance Studio. |
-| **Suite Total** | **4 Mods** | **4 Unique GUIDs** | **`"ValheimPartyMods.ActiveGamemode"`** | **`F4 / F6 / F7 / F8`** | **4 Quadrants (`>= 8,192m` / `128` zones apart)** | **4 Disjoint Prefixes** | **`4,275` passing** | Full `Mono.Cecil 0.11.6` Valheim 1.0 Harmony & CIL audits; switch gamemodes live on one server without restarting or swapping profiles. |
+| **[Valheim Party Hub](./valheim-party-hub/)** | **`v1.0.0`** | `com.nharder.valheimpartyhub` | *(Coordinator — reads mutex)* | **`[F2]`** (`[Shift+F2]` vanilla) / `/party` | **None (`0` arenas, `0` ZDOs)** | `PHUB_*` / **None (`0` ZDOs)** | **1** | 1-click Variety Playlists & Custom Queue, 10s Bifrost Intermission snapshot-restore barrier + 3-Card Map/Twist Vote (`[1]/[2]/[3]`), All-Night Viking Crowns (`PartyNightStandings.json`), Victory Podium `Player.StartEmote` ceremony, runtime TTT activation on `PartyWorld`. |
+| **[Valheim Prop Hunt](./valheim-prop-hunt/)** | **`v1.6.0`** | `com.nharder.valheimprophunt` | `"PropHunt"` | **`[F4]`** / `/ph` | **NE** `(4096, 5600, 4096)` | `PH_*` / `ph_*` | **12** | **12 modes** (incl. **Guess Who** v2 crowd realism), **8 sky arenas**, AI 2.0 (`VisEquipment` + `Y=5600m` Sky NavMesh + mode-aware bots), `MusicMan` + `128×128` Tactical Radar, **4 Valheim 1.0 twists** (Footprints+Hearth Drying, `[Alt+X]` Loki's Mirage Swap, Beehive Booby-Decoys, Dvergr Ward Bell), Live Balance Studio (`PropHuntBalance.json`). |
+| **[Valheim TTT](./valheim-ttt/)** | **`v3.5.0`** | `com.valheimttt.mod` | `"TTT"` | **`[F6]`** / `/ttt` | **SW** `(-4096, 5600, -4096)` + Holding `(5504, 5200, 5504)` | `TTT_*` / `ttt_*` | **10** | Native `2458/UDP` Opus 3D proximity + Traitor radio voice, **25-item shop & 40+ weapons/siege gadgets**, AI 2.0 (`VisEquipment` + Sky NavMesh + zero-RDM `TttBotSuspicionEngine` + Detective/Traitor playbooks & ranged shots), `MusicMan` + zero-leak `128×128` Tactical Radar, **4 Valheim 1.0 twists** (Bifrost Pocket Portals, Gjall Tar Flask, Loki's Framing Vial, Meadhall Hearth Rested Hub), **`0` unauthorized `zdo.Set(`**. |
+| **[Valheim Flood](./valheim-flood/)** | **`v1.1.0`** | `com.nharder.valheimflood` | `"Flood"` | **`[F7]`** / `/flood` | **NW** `(-4096, 5600, 4096)` (+ NW deep-ocean locator) | `VF_*` / `vf_*` | **4** | **Classic Flood** (BFS structural buoyancy rafts), **Team Flood**, **Drakkar Ship Wars** (4-zone Hull/Mast/Rudder/Powder Keg + deck Catapults), **Practice Dockyard**, AI 2.0 (`VisEquipment` + Sky NavMesh + cut-vertex `RaftTargetSelector` + 3-role Drakkar crew), 1-click Starter Raft Blueprints, `/flood capture` Custom Harbors, Tactical Radar, **6 Naval Twists** (Leviathan Breach, Yardarm Grapple, Maelstrom, Boiling Scald Tide, Flotsam/Gjall Overtime, Odin's Wind Squalls). |
+| **[Valheim Deathrun](./valheim-deathrun/)** | **`v1.1.0`** | `com.nharder.valheimdeathrun` | `"Deathrun"` | **`[F8]`** / `/dr` | **SE** `(4096, 5600, -4096)` | `DR_*` / `dr_*` | **4** | **Loki's Gauntlet** (6 Valheim 1.0 traps, `GrapplingPoint` & `m_iceShoes`, 5 Finale Duels incl. `AsksvinSkyJoust`), **Draugr Barricade Siege** (`ShieldGenerator` Dome Ward, Wave 4 Forsaken Herald, swooping `Valkyrie` extraction, `Hugin`/`Munin` shoutcasters), **Knockback Derby** (zero-ZDO `363`-tile grid + `BombSiege`/`BombLava`), AI 2.0 (`VisEquipment` + Sky NavMesh + `LokiTrapPredictor` + physical Runners + `DerbyBotBrain` + Einherjar guards), `/dr capture`, 6-DOF spectator, `2.5s` killcam, `10 Hz` PB Ghost Wisp, Mistlands `Demister` Leader-Draft. |
+| **Suite Total** | **5 Mods** | **5 Unique GUIDs** | **Pure-BCL `AppDomain` Bus** | **`F2 / F4 / F6 / F7 / F8`** | **4 Quadrants (`>= 8,192m`) + `0`-ZDO Hub** | **5 Disjoint RPC / 4+0 ZDO** | **31** | Verified by `Mono.Cecil 0.11.6` Valheim 1.0 audits & `scripts/verify-coexistence.py`; switch gamemodes seamlessly on one server with zero world restarts. |
 
-### Coexistence Guarantees (Statically Verified by `scripts/verify-coexistence.py`)
+---
 
-- **AppDomain Gamemode Mutex**: All four mods arbitrate exclusive match ownership via `AppDomain.CurrentDomain.GetData/SetData("ValheimPartyMods.ActiveGamemode")` using tokens `"PropHunt"`, `"TTT"`, `"Flood"`, and `"Deathrun"`. Attempting to start a second gamemode while another is running cleanly rejects the start and reports the active mode.
-- **Strict 2D `(X, Z)` Spatial Isolation**: Because Valheim 1.0's `ZoneSystem.GetZone` is strictly 2D (`Y` is ignored), all four primary arenas live in opposite quadrants at `(±4096, 5600, ±4096)` — **`8,192m` (`128` zones)** between adjacent quadrants, **`11,585.2m` (`181` zones)** across diagonals, and **`5,792.6m` (`90.5` zones)** from `(0, 0)` world spawn. `ValheimTTT`'s Holding cell `(5504, 5200, 5504)` sits **`1,991.2m` (`31.1` zones)** NE of Prop Hunt, and `ValheimFlood`'s *Drakkar Ship Wars* deep-ocean locator searches strictly inside the NW quadrant.
-- **Zero World & Character Corruption**: Every mod takes a pre-match character/inventory snapshot, blocks `Game.SavePlayerProfile(bool, bool)` / `Skills.OnDeath()` / `Player.CreateTombStone()` during matches, performs zero terrain edits, and sweeps all ephemeral arena ZDOs on round end, abort, or server startup.
+## Phase-2 Highlights Across All 5 Mods
 
-### Complete 30-Hotkey Isolation Table (Zero Overlap — 0 Collisions)
+1. **Multiplayer Hardening & Survival-World Protection:**
+   - **Minimap Fog-of-War Isolation:** All 4 gamemode mods patch `Minimap.UpdateExplore` while active so sky arenas at `(±4096, ±4096)` never stain your survival world map.
+   - **Ephemeral Sky ZDOs (`zdo.Persistent = false`) & `SavedUtcTicks` Snapshots:** Arena pieces, props, rafts, traps, and decoys are marked non-persistent and swept on teardown; pre-match character snapshots stamp `SavedUtcTicks` staleness guards and block `Game.SavePlayerProfile(bool, bool)` / `Skills.OnDeath()` / `Player.CreateTombStone()` during matches.
+   - **Dedicated & Listen-Server Sync Fixes:** Remote Guess Who villager disguises (`ph_gw_variant`), unified `TttCalloutCatalog` `[Z]` callouts + `JackalHunt` buttons/testers, `VF_RegisterPieceReq` O(1) raft sync + `SetLiquidLevel` sky swimming + Drakkar PvP/self-hull immunity, and `DR_TeleportPeer` + client `LokiTrapLever`/`LineRenderer` grapple ropes + zero-ZDO `363`-tile Derby bitmask sync.
+2. **AI 2.0 (`VisEquipment` + `Y = 5600m` Sky NavMesh + Tactical Brains):**
+   - Authentic zero-ZDO skinned Valheim 1.0 `VisEquipment` + `Animator` Viking bots across Prop Hunt, TTT, Flood, and Deathrun.
+   - Guarded `SkyArenaPathfindingPatches` unlocking Recast NavMesh baking at `Y = 5600m` strictly inside active sky quadrants without touching survival world pathfinding.
+   - Role-aware tactical brains: Guess Who v2 crowd routines & non-omniscient Seeker suspicion (`PropHunt`), zero-RDM evidence-driven `TttBotSuspicionEngine` + Detective/Traitor gadgets & ranged bows/arbalests (`TTT`), articulation cut-vertex `RaftTargetSelector` & 3-role Drakkar warship crews (`Flood`), and `LokiTrapPredictor`, physical Runner bots across all traps/finales, `DerbyBotBrain` danger-heatmaps, and solo `DraugrSiege` Einherjar Hearth-Guards (`Deathrun`).
+3. **Audio, Dynamic `MusicMan`, Tactical Radar, Custom Capture & Spectator Polish:**
+   - Dynamic `MusicMan` climax/tension stingers + `AudioMan.SetIndoor(true)` high-altitude sky wind suppression (cleanly restored on exit).
+   - Zero-GC `4 Hz` `128×128` Tactical Minimap Radars with strict role/team privacy filtering.
+   - Zero-JSON in-game custom map capture & sync (`/flood capture`, `/dr capture`), 1-click Starter Raft Blueprints, 6-DOF `GameCamera` spectator, `2.5s` multiplayer-safe killcam, `10 Hz` PB Ghost Wisp, and MatchOver Podium superlative awards.
+4. **Authentic Valheim 1.0 Signature Twists:**
+   - Biome- and Norse-authentic toggleable mechanics across every mod (Hearth Drying, Mirage Swap, Angry Beehives, Dvergr Ward Bell, Bifrost Pocket Portals, Gjall Tar Flask, Loki's Framing Vial, Leviathan Breach, Maelstrom Whirlpool, Boiling Scald Tide, Asksvin Lava Rodeo & Sky Joust, Siege Shield Dome Ward & Valkyrie Extraction, Mistlands Demister Leader-Draft) — all controllable via each mod's Live Balance Studio JSON and Host Menu.
+
+---
+
+## Coexistence Guarantees & Complete 31-Hotkey Isolation Table
+
+Statically verified across all 5 mods by `scripts/verify-coexistence.py` and each mod's `Mono.Cecil 0.11.6` test suite:
+
+- **Pure-BCL `AppDomain` Coordination Bus:** Zero cross-mod DLL dependencies. All 4 gamemode mods arbitrate exclusive match ownership via `"ValheimPartyMods.ActiveGamemode"`, register metadata + start/stop delegates in `"ValheimPartyMods.Providers"`, and emit human-only round summaries to `"ValheimPartyMods.OnRoundCompleted"` for `ValheimPartyHub`.
+- **Strict 2D `(X, Z)` Spatial Isolation:** Because Valheim 1.0's `ZoneSystem.GetZone` ignores `Y`, all 4 primary arenas sit in opposite quadrants at `(±4096, 5600, ±4096)` — **`8,192m` (`128` zones)** between adjacent quadrants, **`11,585.2m` (`181` zones)** across diagonals, and **`5,792.6m` (`90.5` zones)** from `(0, 0)` spawn. `ValheimTTT`'s Holding cell `(5504, 5200, 5504)` is `1,991.2m` (`31.1` zones) NE of Prop Hunt, `ValheimFlood`'s deep-ocean locator searches strictly inside NW, and `ValheimPartyHub` spawns **`0` ZDOs**.
 
 | Mod | Count | Default Hotkeys | Key Bindings Summary |
 | --- | --- | --- | --- |
-| **Valheim Prop Hunt (`v1.5.0`)** | **12** | `F4`, `F3`, `G`, `Q`, `E`, `F`, `T`, `X`, `C`, `R`, `K`, `U` | `F4` Menu & Balance Studio, `F3` Scoreboard, `G` Copy/Possess Prop, `Q`/`E` Rotate Prop, `F` Lock Position, `T` Taunt, `X` Booby-Trap Decoy, `C` Smoke Puff, `R` Seeker Echo Pulse, `K` Ankle-Biter Tackle, `U` Forsaken Surge |
-| **Valheim TTT (`v3.4.0`)** | **10** | `V`, `Y`, `M`, `B`, `I`, `H`, `J`, `F6`, `F1`, `Z` | `V` Proximity Voice PTT, `Y` Traitor Radio PTT, `M` Buy Menu, `B` Disguiser/Cloak, `I` TTT Inventory, `H` Drag Corpse, `J` Body Bag, `F6` Host Wizard & Balance Studio, `F1` Role Guide, `Z` Quick-Callout Wheel |
-| **Valheim Flood (`v1.0.0`)** | **4** | `F7`, `N`, `O`, `P` | `F7` Host Menu & Balance Studio, `N` Haldor Gold Build & Weapon Shop, `O` Match Scoreboard, `P` Basalt Bomb (Flood) / Deck Plank Repair (Drakkar Ship Wars) |
-| **Valheim Deathrun (`v1.0.0`)** | **4** | `F8`, `F9`, `L`, `;` | `F8` Host Setup & Live Balance Studio, `F9` Scoreboard & Speedrun PBs, `L` Context Action (Loki Trap Lever / Runner Grapple / Siege Barricade Repair / Derby MelonBomb), `;` (`Semicolon`) Secondary Action (Spectator Cycle / Siege Undead Class / Derby Clutch `BombLava` Save) |
-| **Total Unique Suite Hotkeys** | **30** | **0 Collisions** | Leaves vanilla `W, A, S, D`, `Space`, `Tab`, `Esc`, `F2`, `F5` (console), `F10–F12`, and `0–9` hotbar untouched. |
+| **Valheim Party Hub (`v1.0.0`)** | **1** | `F2` | `F2` Party Night Command Center (Quick Launch, Variety Playlists, Viking Crowns, 31-Hotkey Reference); **`[Shift+F2]`** passes through untouched to vanilla Valheim `ConnectPanel` network diagnostics |
+| **Valheim Prop Hunt (`v1.6.0`)** | **12** | `F4`, `F3`, `G`, `Q`, `E`, `F`, `T`, `X`, `C`, `R`, `K`, `U` | `F4` Menu & Balance Studio, `F3` Scoreboard, `G` Copy/Possess Prop / Guess Who Swap, `Q`/`E` Rotate Prop, `F` Lock Position, `T` Taunt (double-tap Hugin Bait), `X` Booby-Trap Decoy (`[Alt+X]` Loki's Mirage Swap), `C` Smoke Puff, `R` Seeker Echo Pulse, `K` Ankle-Biter Tackle, `U` Forsaken Surge |
+| **Valheim TTT (`v3.5.0`)** | **10** | `V`, `Y`, `M`, `B`, `I`, `H`, `J`, `F6`, `F1`, `Z` | `V` Proximity Voice PTT, `Y` Traitor Radio PTT, `M` Buy Menu, `B` Disguiser/Cloak, `I` TTT Inventory, `H` Drag Corpse, `J` Body Bag, `F6` Host Wizard & Balance Studio, `F1` Role Guide, `Z` Quick-Callout Wheel |
+| **Valheim Flood (`v1.1.0`)** | **4** | `F7`, `N`, `O`, `P` | `F7` Host Menu & Balance Studio, `N` Haldor Gold Build & Weapon Shop (+ Starter Rafts), `O` Match Scoreboard, `P` Basalt Bomb (Flood) / Deck Plank Repair (Drakkar Ship Wars) |
+| **Valheim Deathrun (`v1.1.0`)** | **4** | `F8`, `F9`, `L`, `;` | `F8` Host Setup & Live Balance Studio, `F9` Scoreboard & Speedrun PBs, `L` Context Action (Loki Trap Lever / Runner Grapple / Siege Barricade Repair / Derby MelonBomb), `;` (`Semicolon`) Secondary Action (Spectator Cycle / Siege Undead Class / Derby Clutch `BombLava` Save) |
+| **Total Unique Suite Hotkeys** | **31** | **0 Collisions** | Leaves vanilla `W, A, S, D`, `Space`, `Tab`, `Esc`, `F5` (console), `F10–F12`, and `0–9` hotbar untouched (`[1]/[2]/[3]` map vote only activates during the 10s Bifrost Intermission overlay when chat/console are closed). |
+
+---
+
+## 1-Command Friend Onboarding (All-in-One Zip & `.r2z` Profile)
+
+All friends should run Valheim on **PC / Steam** with **`-crossplay` disabled** on the host or dedicated server.
+
+Generate **both** shareable friend bundles in one command from the workspace root:
+
+```bash
+./scripts/party-mods.sh bundle-party-pack        # or: make bundle-party-pack
+```
+
+This emits two verified artifacts (with `.sha256` sidecars) into `./dist/`:
+
+### Option A — 100% Offline All-in-One Zip (`dist/ValheimPartySuite-AllInOne-1.0.0.zip`) *(Works Today, Zero Upload Required)*
+
+Send `dist/ValheimPartySuite-AllInOne-1.0.0.zip` to friends over Discord/Drive. In **r2modman** or **Gale**:
+1. Create (or open) a Valheim profile with `denikson-BepInExPack_Valheim` (`5.4.2360`) and `ValheimModding-Jotunn` (`2.30.3`).
+2. Click **Settings -> Import local mod -> Select `ValheimPartySuite-AllInOne-1.0.0.zip`**.
+3. Click **Start modded** — all **5 mod DLLs** (`ValheimPartyHub`, `ValheimPropHunt`, `ValheimTTT`, `ValheimFlood`, `ValheimDeathrun`) and all **5 pre-configured coexistence `.cfg` files** (including `WorldActivationMode = TttWorldNamesOnly` and PartyHub `[F2]` defaults) are installed in one step!
+
+### Option B — 1-Click r2modman / Gale Profile Import (`dist/ValheimPartyNight-Profile.r2z`) *(Thunderstore Profile)*
+
+Once the 5 individual packages are published on Thunderstore, send `dist/ValheimPartyNight-Profile.r2z` to friends:
+1. In **r2modman** or **Gale**, click **Import / Update -> Import new profile -> From file**.
+2. Select **`ValheimPartyNight-Profile.r2z`**.
+3. Click **Start modded** — automatically installs all 7 pinned packages (`BepInExPack_Valheim 5.4.2360`, `Jotunn 2.30.3`, `ValheimPropHunt 1.6.0`, `ValheimTTT 3.5.0`, `ValheimFlood 1.1.0`, `ValheimDeathrun 1.1.0`, `ValheimPartyHub 1.0.0`) along with all 5 `.cfg` files and all 4 Live Balance Studio JSON presets!
+
+> **Note:** r2modman/Gale online *Profile Codes* do **not** include locally imported `.zip` mods; use **Option A** (`ValheimPartySuite-AllInOne-1.0.0.zip`) for offline sharing, **Option B** (`ValheimPartyNight-Profile.r2z`) for Thunderstore profile sharing, or **Option C** (`.\scripts\install-windows.ps1 -Mods All`) for direct Windows installation.
 
 ---
 
@@ -40,32 +103,35 @@ All four mods share a single anonymous Valheim 1.0 Managed DLL cache, identical 
 
 ### Root CLI (`scripts/party-mods.sh`) & `Makefile`
 
-Every workspace command supports `--mod all|prophunt|ttt|flood|deathrun` (or `MOD=all|prophunt|ttt|flood|deathrun` in `make`):
+Every workspace command supports `--mod all|prophunt|ttt|flood|deathrun|partyhub` (or `MOD=all|prophunt|ttt|flood|deathrun|partyhub` in `make`):
 
 ```bash
-# 1. Clone with all 4 mod submodules
+# 1. Clone with all 5 mod submodules
 git clone --recurse-submodules https://github.com/NickHarder/valheim-mods.git
 cd valheim-mods
 
 # 2. One-time Valheim 1.0 Managed DLL fetch (anonymous DepotDownloader, no Steam login)
 ./scripts/party-mods.sh setup                                 # or: make setup
 
-# 3. Build Release DLLs, run all 4,275 xUnit + Mono.Cecil tests, and package Thunderstore zips
+# 3. Build Release DLLs, run all 5 xUnit + Mono.Cecil test suites, and package Thunderstore zips
 ./scripts/party-mods.sh build --mod all                       # or: make build MOD=all
 ./scripts/party-mods.sh test --mod all                        # or: make test MOD=all
 ./scripts/party-mods.sh package --mod all                     # or: make package MOD=all
 
+# 4. Build both 5-mod friend onboarding bundles (AllInOne zip + .r2z profile + .sha256)
+./scripts/party-mods.sh bundle-party-pack                     # or: make bundle-party-pack
+
 # Target a single mod anytime:
-./scripts/party-mods.sh build --mod flood                     # or: make build MOD=flood
+./scripts/party-mods.sh build --mod partyhub                  # or: make build MOD=partyhub
 ./scripts/party-mods.sh test --mod deathrun                   # or: make test MOD=deathrun
 
-# 4. Run the full 4-mod coexistence & release parity audit (30 hotkeys, 4 quadrants, RPC/ZDO/mutex, 4 zips)
+# 5. Run the full 5-mod coexistence & bundle parity audit (31 hotkeys, 4 quadrants + 0-ZDO Hub, RPC/ZDO/bus, 5 zips + bundles)
 ./scripts/party-mods.sh verify-coexistence                    # or: make verify-coexistence
 
-# 5. Dry-run Thunderstore publish readiness across all 4 mods
+# 6. Dry-run Thunderstore publish readiness across all 5 mods
 ./scripts/party-mods.sh publish-thunderstore --mod all --dry-run  # or: make publish-thunderstore MOD=all DRY_RUN=1
 
-# 6. Stage a Linux/Windows dedicated server directory with all 4 mods + Jotunn + starter configs
+# 7. Stage a Linux/Windows dedicated server directory with all 5 mods + Jotunn + starter configs
 ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all --force
                                                               # or: make stage-server TARGET=./server-data/BepInEx MOD=all FORCE=1
 ```
@@ -74,40 +140,41 @@ cd valheim-mods
 
 ### macOS Non-Destructive Modded Launcher
 
-Launch Valheim on macOS with an isolated BepInEx profile containing all 4 mods (or any single mod) without modifying your base Steam installation:
+Launch Valheim on macOS with an isolated BepInEx profile containing all 5 mods (or any single mod) without modifying your base Steam installation:
 
 ```bash
-# Launch macOS Valheim with all 4 party mods staged cleanly:
+# Launch macOS Valheim with all 5 party mods staged cleanly:
 ./scripts/party-mods.sh launch-macos --mod all                # or: make launch-macos MOD=all
 
 # Dry-run verification of staged DLLs, Jotunn, and launch arguments:
 ./scripts/party-mods.sh launch-macos --mod all --dry-run      # or: make launch-macos MOD=all DRY_RUN=1
 
 # Rebuild + refresh profile before launching a specific mod:
-./scripts/party-mods.sh launch-macos --mod deathrun --build --refresh
+./scripts/party-mods.sh launch-macos --mod partyhub --build --refresh
 ```
 
 ### Windows 1-Click Installer (`scripts/install-windows.ps1`)
 
-Auto-discovers active **r2modman** / **Gale** profiles or Steam Valheim and installs/updates all 4 mods or any individual mod with SHA-256 verification (PowerShell 5.1+ or 7):
+Auto-discovers active **r2modman** / **Gale** profiles or Steam Valheim, installs/updates all 5 mods or any individual mod with SHA-256 verification, and writes non-destructive starter coexistence configs (including `com.nharder.valheimpartyhub.cfg`) on PowerShell 5.1+ or 7:
 
 ```powershell
-# Install/update ALL 4 mods (ValheimPropHunt v1.5.0, ValheimTTT v3.4.0, ValheimFlood v1.0.0, ValheimDeathrun v1.0.0):
+# Install/update ALL 5 mods (PartyHub v1.0.0, PropHunt v1.6.0, TTT v3.5.0, Flood v1.1.0, Deathrun v1.1.0):
 .\scripts\install-windows.ps1 -Mods All
 
 # Or install/update a single mod:
+.\scripts\install-windows.ps1 -Mods PartyHub
 .\scripts\install-windows.ps1 -Mods PropHunt
 .\scripts\install-windows.ps1 -Mods TTT
 .\scripts\install-windows.ps1 -Mods Flood
 .\scripts\install-windows.ps1 -Mods Deathrun
 ```
 
-### Turnkey 4-Mod Docker Dedicated Server
+### Turnkey 5-Mod Docker Dedicated Server
 
-Launch a ready-to-play headless Valheim 1.0 dedicated server running **all 4 mods together** (`-crossplay` disabled, UDP `2456–2458` exposed for game traffic + `ValheimTTT` 3D Opus proximity & Traitor radio voice):
+Launch a ready-to-play headless Valheim 1.0 dedicated server running **all 5 mods together** (`-crossplay` disabled, UDP `2456–2458` exposed for game traffic + `ValheimTTT` 3D Opus proximity & Traitor radio voice). Hosts can launch **Prop Hunt, Flood, Deathrun, AND ValheimTTT directly on `PartyWorld`** via `[F2]` / `/party` without changing `WORLD_NAME`:
 
 ```bash
-# 1. Stage Jotunn + all 4 plugin DLLs + all 4 starter BepInEx configs into ./server-data/BepInEx:
+# 1. Stage Jotunn + all 5 plugin DLLs + all 5 starter BepInEx configs into ./server-data/BepInEx:
 ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all
 
 # 2. (Optional for external NAT / internet play) Set VoicePublicHost in:
@@ -121,6 +188,7 @@ docker compose logs -f valheim-party
 
 Staged server plugins & configs under `./server-data/BepInEx/`:
 - `plugins/Jotunn/Jotunn.dll`
+- `plugins/ValheimPartyHub/ValheimPartyHub.dll` + `config/com.nharder.valheimpartyhub.cfg`
 - `plugins/ValheimPropHunt/ValheimPropHunt.dll` + `config/com.nharder.valheimprophunt.cfg`
 - `plugins/ValheimTTT/ValheimTTT.dll` + `config/com.valheimttt.mod.cfg` (`WorldActivationMode = TttWorldNamesOnly`)
 - `plugins/ValheimFlood/ValheimFlood.dll` + `config/com.nharder.valheimflood.cfg`
@@ -128,37 +196,22 @@ Staged server plugins & configs under `./server-data/BepInEx/`:
 
 ---
 
-## Friend-Group Setup (r2modman / Gale & `.r2z` Sharing)
-
-All friends should run Valheim on **PC / Steam** with **`-crossplay` disabled** on the host or dedicated server.
-
-1. Create a fresh Valheim profile in **r2modman** or **Gale** with:
-   - `denikson-BepInExPack_Valheim` `5.4.2360`
-   - `ValheimModding-Jotunn` `2.30.3`
-2. Install all 4 mods into that single profile via `.\scripts\install-windows.ps1 -Mods All`, or import the 4 local archives via **Settings -> Import local mod**:
-   - `valheim-prop-hunt/dist/ValheimPropHunt-1.5.0.zip`
-   - `valheim-ttt/dist/ValheimTTT-3.4.0.zip`
-   - `valheim-flood/dist/ValheimFlood-1.0.0.zip`
-   - `valheim-deathrun/dist/ValheimDeathrun-1.0.0.zip`
-3. **1-Click Friend Sharing (`.r2z` Profile File)**:
-   > **Tip:** r2modman/Gale **Profile Codes** do **not** include locally imported `.zip` mods! Instead, export your finished 4-mod profile via **Settings -> Export profile as a file** (`.r2z`) and send that single `.r2z` file to your friends. Everyone imports it in 1 click (**Import / Update -> Import new profile -> From file**) and gets BepInEx, Jötunn, all 4 mods, and matching configs automatically — or everyone can simply run `.\scripts\install-windows.ps1 -Mods All`.
-
----
-
 ## Workspace Map
 
 | Path | Repository / Purpose |
 | --- | --- |
-| [`valheim-prop-hunt/`](./valheim-prop-hunt/) | **Valheim Prop Hunt `v1.5.0`** ([`NickHarder/valheim-prop-hunt`](https://github.com/NickHarder/valheim-prop-hunt)) — **12 modes** (10 competitive incl. **Guess Who** crowd stealth + 2 solo practice), **8 sky arenas**, Live Balance Studio (`PropHuntBalance.json` + `/ph profile` + `[F4]` steppers), AI Seeker & Hider bots, NE `(4096, 5600, 4096)`, crash-safe snapshots, and **`397` passing tests** (`0` errors, `0` DLL warnings). |
-| [`valheim-ttt/`](./valheim-ttt/) | **Valheim TTT `v3.4.0`** ([`NickHarder/valheim-ttt`](https://github.com/NickHarder/valheim-ttt)) — Trouble in Terrorist Town with native `2458/UDP` Opus proximity + Traitor radio voice, **40+ items & Valheim siege gadgets**, Live Balance Studio (`WeaponAndGadgetBalance.json` + `/ttt profile` + `[F6]` steppers), dynamic anti-cheat ceilings, SW `(-4096, 5600, -4096)` + Holding `(5504, 5200, 5504)`, and **`3,820` passing tests** (`0` warnings/errors, `0` unauthorized `zdo.Set(`). |
-| [`valheim-flood/`](./valheim-flood/) | **Valheim Flood `v1.0.0`** ([`NickHarder/valheim-flood`](https://github.com/NickHarder/valheim-flood)) — **Classic Flood** (Build-a-Raft with server-authoritative BFS buoyancy graph), **Team Flood**, **Drakkar Ship Wars** (NW deep-ocean 4-zone Hull/Mast/Rudder/Powder Keg + kinematic broadside Catapults), **Practice Dockyard** with AI rival rafts, **3 embedded basins**, `FloodBalance.json` Live Balance Studio, `[F7]` menu / `/flood`, NW `(-4096, 5600, 4096)`, and **`32` passing tests** (`0` warnings/errors). |
-| [`valheim-deathrun/`](./valheim-deathrun/) | **Valheim Deathrun `v1.0.0`** ([`NickHarder/valheim-deathrun`](https://github.com/NickHarder/valheim-deathrun)) — **Loki's Gauntlet** (6 Valheim 1.0 trap archetypes, native `GrapplingPoint` & `m_iceShoes`, 4 Finale Duels, Speedrun PBs, AI bots), **Draugr Barricade Siege** (`60s` Fortify / `180s` Midnight Storm 4-wave + 4 Playable Undead classes / `25s` Extraction), **Ice-Skate & Basalt Knockback Derby** (`BombSiege` MelonBombs + `BombLava` saves), **5 embedded courses**, `DeathrunBalance.json` Live Balance Studio, `[F8]` menu / `/dr`, SE `(4096, 5600, -4096)`, and **`26` passing tests** (`0` warnings/errors). |
-| [`plans/`](./plans/) | Suite architecture roadmap & engineering specifications: [`MASTER_ROADMAP.md`](./plans/MASTER_ROADMAP.md), [`01_HARDENING_LIVE_BALANCE_AND_GUESS_WHO.md`](./plans/01_HARDENING_LIVE_BALANCE_AND_GUESS_WHO.md), [`02_VALHEIM_FLOOD_RAFT_AND_DRAKKAR_WARS.md`](./plans/02_VALHEIM_FLOOD_RAFT_AND_DRAKKAR_WARS.md), and [`03_VALHEIM_DEATHRUN_SIEGE_AND_DERBY.md`](./plans/03_VALHEIM_DEATHRUN_SIEGE_AND_DERBY.md). |
-| [`scripts/party-mods.sh`](./scripts/party-mods.sh) | Unified 4-mod CLI for `setup`, `build`, `test`, `package`, `verify-coexistence`, `publish-thunderstore`, `launch-macos`, and `stage-server` (`--mod all\|prophunt\|ttt\|flood\|deathrun`). |
-| [`scripts/verify-coexistence.py`](./scripts/verify-coexistence.py) | Automated 4-mod coexistence & release parity auditor (30 hotkeys, 4 quadrants + Holding room, `PH_*`/`TTT_*`/`VF_*`/`DR_*` RPCs & ZDOs, AppDomain mutex, 4 Thunderstore zips + staging parity). |
-| [`scripts/install-windows.ps1`](./scripts/install-windows.ps1) | Windows 1-click installer for r2modman, Gale, or direct Steam installs (`-Mods All \| PropHunt \| TTT \| Flood \| Deathrun`). |
+| [`valheim-party-hub/`](./valheim-party-hub/) | **Valheim Party Hub `v1.0.0`** ([`NickHarder/valheim-party-hub`](https://github.com/NickHarder/valheim-party-hub)) — Zero-ZDO 5th coordinator mod (`[F2]`, `[Shift+F2]` vanilla `ConnectPanel` pass-through, `/party`, `PHUB_*` RPCs), 1-click Variety Playlists & Custom Queue, 10s Bifrost Intermission snapshot-restore barrier + 3-Card Map/Twist Vote, All-Night Viking Crowns (`PartyNightStandings.json`), and Victory Podium `Player.StartEmote` ceremony. |
+| [`valheim-prop-hunt/`](./valheim-prop-hunt/) | **Valheim Prop Hunt `v1.6.0`** ([`NickHarder/valheim-prop-hunt`](https://github.com/NickHarder/valheim-prop-hunt)) — **12 modes** (incl. **Guess Who** v2 crowd realism), **8 sky arenas**, AI 2.0 (`VisEquipment` + Sky NavMesh + mode-aware bots), `MusicMan` + `128×128` Tactical Radar, **4 Valheim 1.0 twists**, Live Balance Studio (`PropHuntBalance.json`), `PartyHubBridge`, NE `(4096, 5600, 4096)`. |
+| [`valheim-ttt/`](./valheim-ttt/) | **Valheim TTT `v3.5.0`** ([`NickHarder/valheim-ttt`](https://github.com/NickHarder/valheim-ttt)) — Trouble in Terrorist Town with native `2458/UDP` Opus proximity + Traitor radio voice, **25-item shop & 40+ weapons/siege gadgets**, AI 2.0 (`VisEquipment` + Sky NavMesh + zero-RDM `TttBotSuspicionEngine`), `MusicMan` + Tactical Radar, **4 Valheim 1.0 twists**, Live Balance Studio (`WeaponAndGadgetBalance.json`), `PartyHubBridge` runtime activation, SW `(-4096, 5600, -4096)` + Holding `(5504, 5200, 5504)`, **`0` unauthorized `zdo.Set(`**. |
+| [`valheim-flood/`](./valheim-flood/) | **Valheim Flood `v1.1.0`** ([`NickHarder/valheim-flood`](https://github.com/NickHarder/valheim-flood)) — **Classic Flood** (BFS buoyancy rafts), **Team Flood**, **Drakkar Ship Wars**, **Practice Dockyard**, AI 2.0 (`VisEquipment` + Sky NavMesh + cut-vertex `RaftTargetSelector` + 3-role Drakkar crew), 1-click Starter Rafts, `/flood capture` Custom Harbors, Tactical Radar, **6 Naval Twists**, `FloodBalance.json`, `PartyHubBridge`, `[F7]` / `/flood`, NW `(-4096, 5600, 4096)`. |
+| [`valheim-deathrun/`](./valheim-deathrun/) | **Valheim Deathrun `v1.1.0`** ([`NickHarder/valheim-deathrun`](https://github.com/NickHarder/valheim-deathrun)) — **Loki's Gauntlet** (6 traps + 5 Finale Duels incl. `AsksvinSkyJoust`), **Draugr Barricade Siege** (`ShieldGenerator` Dome Ward + Wave 4 Herald + `Valkyrie` extraction), **Knockback Derby** (zero-ZDO `363`-tile grid), AI 2.0 (`VisEquipment` + Sky NavMesh + `LokiTrapPredictor` + physical Runners + Einherjar guards), `/dr capture`, 6-DOF spectator, `2.5s` killcam, `10 Hz` PB Ghost Wisp, `DeathrunBalance.json`, `PartyHubBridge`, `[F8]` / `/dr`, SE `(4096, 5600, -4096)`. |
+| [`plans/`](./plans/) | Phase-1 & Phase-2 architecture roadmaps and engineering specifications: [`MASTER_ROADMAP.md`](./plans/MASTER_ROADMAP.md), [`MASTER_ROADMAP_PHASE2.md`](./plans/MASTER_ROADMAP_PHASE2.md), [`01`](./plans/01_HARDENING_LIVE_BALANCE_AND_GUESS_WHO.md)–[`07`](./plans/07_VALHEIM_PARTY_HUB_AND_FRIEND_BUNDLE.md). |
+| [`scripts/party-mods.sh`](./scripts/party-mods.sh) | Unified 5-mod CLI for `setup`, `build`, `test`, `package`, `bundle-party-pack`, `verify-coexistence`, `publish-thunderstore`, `launch-macos`, and `stage-server` (`--mod all\|prophunt\|ttt\|flood\|deathrun\|partyhub`). |
+| [`scripts/build-party-bundle.py`](./scripts/build-party-bundle.py) | Zero-dependency Python 3 friend bundler emitting verified `dist/ValheimPartySuite-AllInOne-1.0.0.zip` and `dist/ValheimPartyNight-Profile.r2z` (+ `.sha256` sidecars). |
+| [`scripts/verify-coexistence.py`](./scripts/verify-coexistence.py) | Automated 5-mod coexistence & bundle parity auditor (31 unique hotkeys, 4 quadrants + `0`-ZDO PartyHub, `PH_*`/`TTT_*`/`VF_*`/`DR_*`/`PHUB_*` RPCs, ZDO namespaces, pure-BCL `AppDomain` bus, 5 Thunderstore zips + friend bundles + 5-DLL staging parity). |
+| [`scripts/install-windows.ps1`](./scripts/install-windows.ps1) | Windows 1-click installer for r2modman, Gale, or direct Steam installs (`-Mods All \| PropHunt \| TTT \| Flood \| Deathrun \| PartyHub`) with SHA-256 verification and starter configs. |
 | [`scripts/fetch-valheim-managed.sh`](./scripts/fetch-valheim-managed.sh) | One-time anonymous `DepotDownloader` script fetching live Valheim 1.0 Managed DLLs (`AppID 896660` / `Depot 896662`) into `.valheim-server/`. |
-| [`Makefile`](./Makefile) | Convenience wrapper around `scripts/party-mods.sh` supporting `MOD=all\|prophunt\|ttt\|flood\|deathrun`. |
-| [`docker-compose.yml`](./docker-compose.yml) | Turnkey 4-mod dedicated server stack (`2456–2458/UDP`, BepInEx enabled, `-crossplay` disabled). |
+| [`Makefile`](./Makefile) | Convenience wrapper around `scripts/party-mods.sh` supporting `MOD=all\|prophunt\|ttt\|flood\|deathrun\|partyhub` and `make bundle-party-pack`. |
+| [`docker-compose.yml`](./docker-compose.yml) | Turnkey 5-mod dedicated server stack (`2456–2458/UDP`, BepInEx enabled, `-crossplay` disabled). |
 | [`RESEARCH.md`](./RESEARCH.md) | Authoritative Valheim 1.0 technical research, NuGet pin matrix, verified 1.0 API breaking-change table, and shared engine patterns. |
 | [`AGENTS.md`](./AGENTS.md) | Always-on engineering rules, Valheim 1.0 API guardrails, and mandatory build/`Mono.Cecil` verification gates. |

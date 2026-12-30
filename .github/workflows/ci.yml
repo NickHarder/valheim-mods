@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build-test-verify:
-    name: Build, Test, Package & Coexistence Audit
+    name: Build, Test, Package, Bundle & 5-Mod Coexistence Audit
     runs-on: ubuntu-latest
 
     steps:
@@ -50,34 +50,42 @@ jobs:
       - name: Lint workspace scripts
         run: |
           bash -n scripts/*.sh
-          python3 -m py_compile scripts/verify-coexistence.py
+          python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py
 
       - name: Setup Valheim 1.0 Managed DLLs
         run: ./scripts/party-mods.sh setup
 
-      - name: Build both mods (Release)
+      - name: Build all 5 mods (Release)
         run: ./scripts/party-mods.sh build --mod all
 
-      - name: Test both mods (Release + Mono.Cecil audits)
+      - name: Test all 5 mods (Release + Mono.Cecil audits)
         run: ./scripts/party-mods.sh test --mod all
 
-      - name: Package Thunderstore archives
+      - name: Package Thunderstore archives (all 5 mods)
         run: ./scripts/party-mods.sh package --mod all
 
-      - name: Verify dual-mod coexistence & release parity
+      - name: Build Friend Party Bundle (All-in-One zip + .r2z profile)
+        run: ./scripts/party-mods.sh bundle-party-pack
+
+      - name: Verify 5-mod coexistence & Friend Bundle release parity
         run: ./scripts/party-mods.sh verify-coexistence
 
-      - name: Smoke-test dedicated server staging
+      - name: Smoke-test 5-mod dedicated server staging
         run: ./scripts/party-mods.sh stage-server /tmp/party-server --mod all
 
-      - name: Dry-run Thunderstore publish readiness
+      - name: Dry-run Thunderstore publish readiness (all 5 mods)
         run: ./scripts/party-mods.sh publish-thunderstore --mod all --dry-run
 
-      - name: Upload Thunderstore release artifacts
+      - name: Upload Thunderstore & Friend Bundle release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: valheim-party-mods-thunderstore-zips
+          name: valheim-party-mods-release-artifacts
           path: |
             valheim-prop-hunt/dist/ValheimPropHunt-*.zip*
             valheim-ttt/dist/ValheimTTT-*.zip*
+            valheim-flood/dist/ValheimFlood-*.zip*
+            valheim-deathrun/dist/ValheimDeathrun-*.zip*
+            valheim-party-hub/dist/ValheimPartyHub-*.zip*
+            dist/ValheimPartySuite-AllInOne-*.zip*
+            dist/ValheimPartyNight-Profile.r2z*
           if-no-files-found: error
