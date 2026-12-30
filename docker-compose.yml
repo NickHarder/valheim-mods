@@ -1,6 +1,6 @@
-# Turnkey 5-Mod Valheim 1.0 Party Dedicated Server
-# Runs ValheimPartyHub (v1.0.0), ValheimPropHunt (v1.6.0), ValheimTTT (v3.5.0),
-# ValheimFlood (v1.1.0), and ValheimDeathrun (v1.1.0) side-by-side on one server
+# Turnkey 5-Mod Valheim 1.0 Party Dedicated Server (Suite v1.0.1)
+# Runs ValheimPartyHub (v1.0.2), ValheimPropHunt (v1.6.1), ValheimTTT (v3.5.2),
+# ValheimFlood (v1.1.2), and ValheimDeathrun (v1.1.2) side-by-side on one server
 # with ZERO DLL swapping and ZERO world restarts!
 #
 # Quick Start:
@@ -8,18 +8,20 @@
 #        ./scripts/party-mods.sh setup
 #        ./scripts/party-mods.sh build --mod all
 #
-#   2. Stage all 5 mods + Jotunn + starter configs into ./server-data/BepInEx:
-#        ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all
-#      This writes ./server-data/BepInEx/config/com.valheimttt.mod.cfg with:
+#   2. Stage all 5 mods + Jotunn + starter configs into ./server-config/bepinex
+#      (mounted at /config/bepinex where lloesche/valheim-server with BEPINEX="true"
+#      loads persistent plugins and configs):
+#        ./scripts/party-mods.sh stage-server ./server-config/bepinex --mod all
+#      This writes ./server-config/bepinex/config/com.valheimttt.mod.cfg with:
 #        WorldActivationMode = TttWorldNamesOnly
-#      and ./server-data/BepInEx/config/com.nharder.valheimpartyhub.cfg ([F2] / /party).
+#      and ./server-config/bepinex/config/com.nharder.valheimpartyhub.cfg ([F2] / /party).
 #      TTT stays cleanly dormant on PartyWorld during survival, Prop Hunt ([F4] / /ph),
 #      Flood ([F7] / /flood), and Deathrun ([F8] / /dr) — AND hosts can launch TTT
 #      directly on PartyWorld at any time via ValheimPartyHub ([F2] or /party) without
 #      changing WORLD_NAME or restarting the container!
 #
 #   3. Configure your public voice host (required for Docker / NAT 3D proximity voice):
-#        Edit ./server-data/BepInEx/config/com.valheimttt.mod.cfg under [Voice]:
+#        Edit ./server-config/bepinex/config/com.valheimttt.mod.cfg under [Voice]:
 #          VoicePublicHost = <your.public.ip.or.domain>
 #          VoicePublicPort = 2458
 #
@@ -57,27 +59,28 @@ services:
       WORLD_NAME: "PartyWorld"
       # Enable BepInExPack_Valheim inside the container (Doorstop LD_PRELOAD)
       BEPINEX: "true"
-      # IMPORTANT: Explicitly OMIT `-crossplay`!
+      # IMPORTANT: Explicitly OMIT `-crossplay` (and leave `-world` to WORLD_NAME above)!
       # All 5 party mods (ValheimPartyHub, ValheimPropHunt, ValheimTTT, ValheimFlood, ValheimDeathrun)
       # require direct Steamworks UDP (no PlayFab relay) for deterministic SteamID64 authentication,
       # low-jitter hitreg/physics sync, and 2458/UDP voice relay.
-      SERVER_ARGS: "-world PartyWorld"
+      SERVER_ARGS: ""
       TZ: "UTC"
       BACKUPS: "true"
     volumes:
-      # Persistent worlds (/config/worlds_local), adminlist.txt (/config/adminlist.txt), and backups
+      # Persistent worlds (/config/worlds_local), adminlist.txt (/config/adminlist.txt),
+      # backups, and persistent BepInEx plugins/configs (/config/bepinex) staged via:
+      #   ./scripts/party-mods.sh stage-server ./server-config/bepinex --mod all
+      #   - ./server-config/bepinex/plugins/Jotunn/Jotunn.dll
+      #   - ./server-config/bepinex/plugins/ValheimPropHunt/ValheimPropHunt.dll
+      #   - ./server-config/bepinex/plugins/ValheimTTT/ValheimTTT.dll
+      #   - ./server-config/bepinex/plugins/ValheimFlood/ValheimFlood.dll
+      #   - ./server-config/bepinex/plugins/ValheimDeathrun/ValheimDeathrun.dll
+      #   - ./server-config/bepinex/plugins/ValheimPartyHub/ValheimPartyHub.dll
+      #   - ./server-config/bepinex/config/com.nharder.valheimprophunt.cfg
+      #   - ./server-config/bepinex/config/com.valheimttt.mod.cfg
+      #   - ./server-config/bepinex/config/com.nharder.valheimflood.cfg
+      #   - ./server-config/bepinex/config/com.nharder.valheimdeathrun.cfg
+      #   - ./server-config/bepinex/config/com.nharder.valheimpartyhub.cfg
       - ./server-config:/config
-      # Valheim server files + BepInEx plugins & configs staged via:
-      #   ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all
-      #   - ./server-data/BepInEx/plugins/Jotunn/Jotunn.dll
-      #   - ./server-data/BepInEx/plugins/ValheimPropHunt/ValheimPropHunt.dll
-      #   - ./server-data/BepInEx/plugins/ValheimTTT/ValheimTTT.dll
-      #   - ./server-data/BepInEx/plugins/ValheimFlood/ValheimFlood.dll
-      #   - ./server-data/BepInEx/plugins/ValheimDeathrun/ValheimDeathrun.dll
-      #   - ./server-data/BepInEx/plugins/ValheimPartyHub/ValheimPartyHub.dll
-      #   - ./server-data/BepInEx/config/com.nharder.valheimprophunt.cfg
-      #   - ./server-data/BepInEx/config/com.valheimttt.mod.cfg
-      #   - ./server-data/BepInEx/config/com.nharder.valheimflood.cfg
-      #   - ./server-data/BepInEx/config/com.nharder.valheimdeathrun.cfg
-      #   - ./server-data/BepInEx/config/com.nharder.valheimpartyhub.cfg
+      # Valheim dedicated server binaries & Steam downloads
       - ./server-data:/opt/valheim

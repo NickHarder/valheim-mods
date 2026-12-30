@@ -55,6 +55,14 @@ jobs:
       - name: Setup Valheim 1.0 Managed DLLs
         run: ./scripts/party-mods.sh setup
 
+      - name: Restore NuGet packages (all 5 solutions)
+        run: |
+          dotnet restore valheim-prop-hunt/ValheimPropHunt.sln
+          dotnet restore valheim-ttt/ValheimTTT.sln
+          dotnet restore valheim-flood/ValheimFlood.sln
+          dotnet restore valheim-deathrun/ValheimDeathrun.sln
+          dotnet restore valheim-party-hub/ValheimPartyHub.sln
+
       - name: Build all 5 mods (Release)
         run: ./scripts/party-mods.sh build --mod all
 

@@ -14,7 +14,7 @@ set -euo pipefail
 #
 # Environment variables:
 #   MANAGED_DIR              Optional local Managed directory to copy DLLs from.
-#   DEPOTDOWNLOADER_VERSION  DepotDownloader release version (default: 2.7.4).
+#   DEPOTDOWNLOADER_VERSION  Optional DepotDownloader version pin (default: latest release, fallback: 3.4.0).
 #   DEPOTDOWNLOADER_BIN      Optional path to an existing DepotDownloader binary.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,12 @@ FILELIST="${SCRIPT_DIR}/managed_filelist.txt"
 SERVER_DIR="${ROOT_DIR}/.valheim-server"
 TARGET_DIR="${SERVER_DIR}/valheim_server_Data/Managed"
 TOOLS_DIR="${ROOT_DIR}/.tools/depotdownloader"
-DEPOTDOWNLOADER_VERSION="${DEPOTDOWNLOADER_VERSION:-2.7.4}"
+DEPOTDOWNLOADER_VERSION_EXPLICIT=0
+if [[ -n "${DEPOTDOWNLOADER_VERSION:-}" ]]; then
+  DEPOTDOWNLOADER_VERSION_EXPLICIT=1
+else
+  DEPOTDOWNLOADER_VERSION="3.4.0"
+fi
 
 FORCE=0
 SOURCE_ARG=""
@@ -129,6 +134,69 @@ else
     exit 1
   fi
 
+  cached_dd_is_compatible() {
+    local marker="${TOOLS_DIR}/.dd_version"
+    [[ -f "$marker" ]] || return 1
+    local cached_ver
+    cached_ver="$(tr -d '[:space:]' < "$marker")"
+    if [[ "$DEPOTDOWNLOADER_VERSION_EXPLICIT" -eq 1 ]]; then
+      [[ "$cached_ver" == "${DEPOTDOWNLOADER_VERSION}" ]]
+    else
+      [[ "$cached_ver" =~ ^([3-9]|[1-9][0-9]+)\. ]]
+    fi
+  }
+
+  resolve_depotdownloader_release() {
+    local asset="$1"
+    local fallback_ver="${DEPOTDOWNLOADER_VERSION}"
+    local fallback_url="https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_${fallback_ver}/${asset}"
+
+    RESOLVED_URL="$fallback_url"
+    RESOLVED_VERSION="$fallback_ver"
+
+    if [[ "$DEPOTDOWNLOADER_VERSION_EXPLICIT" -eq 1 ]]; then
+      return 0
+    fi
+
+    if ! command -v python3 >/dev/null 2>&1; then
+      return 0
+    fi
+
+    local curl_args=(-fsSL -H "Accept: application/vnd.github+json")
+    if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+      curl_args+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+    fi
+
+    local api_json=""
+    if api_json="$(curl "${curl_args[@]}" "https://api.github.com/repos/SteamRE/DepotDownloader/releases/latest" 2>/dev/null)"; then
+      local parsed=""
+      if parsed="$(printf '%s' "$api_json" | python3 - "$asset" <<'PY' 2>/dev/null
+import json, re, sys
+asset = sys.argv[1]
+data = json.load(sys.stdin)
+tag = str(data.get("tag_name", "")).strip()
+ver = re.sub(r"^(?:DepotDownloader_|v)", "", tag)
+url = ""
+for a in data.get("assets", []):
+    if a.get("name") == asset:
+        url = str(a.get("browser_download_url", "")).strip()
+        break
+if url:
+    print(ver or "3.4.0")
+    print(url)
+PY
+)"; then
+        local latest_ver latest_url
+        latest_ver="$(printf '%s\n' "$parsed" | sed -n '1p')"
+        latest_url="$(printf '%s\n' "$parsed" | sed -n '2p')"
+        if [[ -n "$latest_url" ]]; then
+          RESOLVED_VERSION="${latest_ver:-$fallback_ver}"
+          RESOLVED_URL="$latest_url"
+        fi
+      fi
+    fi
+  }
+
   DD_CMD=()
   if [[ -n "${DEPOTDOWNLOADER_BIN:-}" && -x "${DEPOTDOWNLOADER_BIN}" ]]; then
     DD_CMD=("${DEPOTDOWNLOADER_BIN}")
@@ -136,9 +204,9 @@ else
     DD_CMD=("$(command -v DepotDownloader)")
   elif command -v depotdownloader >/dev/null 2>&1; then
     DD_CMD=("$(command -v depotdownloader)")
-  elif [[ -x "${TOOLS_DIR}/DepotDownloader" ]]; then
+  elif [[ -x "${TOOLS_DIR}/DepotDownloader" ]] && cached_dd_is_compatible; then
     DD_CMD=("${TOOLS_DIR}/DepotDownloader")
-  elif [[ -f "${TOOLS_DIR}/DepotDownloader.dll" ]] && command -v dotnet >/dev/null 2>&1; then
+  elif [[ -f "${TOOLS_DIR}/DepotDownloader.dll" ]] && command -v dotnet >/dev/null 2>&1 && cached_dd_is_compatible; then
     DD_CMD=(dotnet "${TOOLS_DIR}/DepotDownloader.dll")
   else
     OS_RAW="$(uname -s)"
@@ -151,16 +219,33 @@ else
       *)                          ASSET="DepotDownloader-framework.zip" ;;
     esac
 
-    URL="https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_${DEPOTDOWNLOADER_VERSION}/${ASSET}"
+    if [[ -e "${TOOLS_DIR}/DepotDownloader" || -e "${TOOLS_DIR}/DepotDownloader.dll" ]]; then
+      echo "Refreshing cached DepotDownloader in ${TOOLS_DIR} (missing or incompatible 3.x version marker)..."
+    fi
+
+    FALLBACK_URL="https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_${DEPOTDOWNLOADER_VERSION}/${ASSET}"
+    resolve_depotdownloader_release "$ASSET"
+    URL="$RESOLVED_URL"
     TMP_ZIP="$(mktemp "${TMPDIR:-/tmp}/depotdownloader.XXXXXX.zip")"
     trap 'rm -f "$TMP_ZIP"' EXIT
 
-    echo "DepotDownloader not found on PATH; downloading v${DEPOTDOWNLOADER_VERSION} (${ASSET}) into ${TOOLS_DIR}..."
+    echo "DepotDownloader not found on PATH; downloading v${RESOLVED_VERSION} (${ASSET}) into ${TOOLS_DIR}..."
+    rm -rf "$TOOLS_DIR"
     mkdir -p "$TOOLS_DIR"
-    curl -fsSL -o "$TMP_ZIP" "$URL"
+    if ! curl -fsSL -o "$TMP_ZIP" "$URL"; then
+      if [[ "$URL" != "$FALLBACK_URL" ]]; then
+        echo "Latest release download failed; falling back to v${DEPOTDOWNLOADER_VERSION} (${ASSET})..." >&2
+        RESOLVED_VERSION="${DEPOTDOWNLOADER_VERSION}"
+        curl -fsSL -o "$TMP_ZIP" "$FALLBACK_URL"
+      else
+        exit 1
+      fi
+    fi
     unzip -qo "$TMP_ZIP" -d "$TOOLS_DIR"
     rm -f "$TMP_ZIP"
     trap - EXIT
+
+    printf '%s\n' "${RESOLVED_VERSION}" > "${TOOLS_DIR}/.dd_version"
 
     if [[ -f "${TOOLS_DIR}/DepotDownloader" ]]; then
       chmod +x "${TOOLS_DIR}/DepotDownloader"

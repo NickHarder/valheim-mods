@@ -78,7 +78,7 @@ Commands:
 
   bundle-party-pack [--suite-version <ver>] [--out-dir <dir>]
       Build and self-verify both 1-click Friend Bundles into root dist/:
-        - dist/ValheimPartySuite-AllInOne-1.0.0.zip (+ .sha256)
+        - dist/ValheimPartySuite-AllInOne-1.0.1.zip (+ .sha256)
         - dist/ValheimPartyNight-Profile.r2z (+ .sha256)
 
   verify-coexistence
@@ -117,7 +117,7 @@ Examples:
   ./scripts/party-mods.sh publish-thunderstore --mod all --dry-run
   ./scripts/party-mods.sh launch-macos --mod all --dry-run
   ./scripts/party-mods.sh launch-macos --mod all --build -- -windowed -screen-width 1600 -screen-height 900
-  ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all
+  ./scripts/party-mods.sh stage-server ./server-config/bepinex --mod all
 EOF
 }
 
@@ -161,7 +161,11 @@ sha256_short() {
 }
 
 find_local_jotunn_dll() {
-  local candidates=(
+  local candidates=()
+  if [[ -n "${NUGET_PACKAGES:-}" ]]; then
+    candidates+=("${NUGET_PACKAGES}/jotunnlib/2.30.3/lib/net462/Jotunn.dll")
+  fi
+  candidates+=(
     "${ROOT_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${PH_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${TTT_DIR}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
@@ -171,6 +175,9 @@ find_local_jotunn_dll() {
     "${HOME}/.nuget/packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
     "${PROFILE_DIR}/BepInEx/plugins/Jotunn/Jotunn.dll"
     "${PH_DIR}/.valheim-macos-profile/BepInEx/plugins/Jotunn/Jotunn.dll"
+    "${PHUB_DIR}/src/ValheimPartyHub/bin/Release/net48/Jotunn.dll"
+    "${FLOOD_DIR}/src/ValheimFlood/bin/Release/net48/Jotunn.dll"
+    "${DR_DIR}/src/ValheimDeathrun/bin/Release/net48/Jotunn.dll"
     "/tmp/valheim-prophunt-packages/jotunnlib/2.30.3/lib/net462/Jotunn.dll"
   )
   local c
@@ -256,29 +263,49 @@ cmd_setup() {
 # ==============================================================================
 # Subcommand: build
 # ==============================================================================
+build_solution() {
+  local label="$1"
+  local sln_path="$2"
+  local mod_assets="$3"
+  local test_assets="$4"
+
+  if [[ ! -f "${mod_assets}" || ! -f "${test_assets}" ]]; then
+    log "NuGet project.assets.json missing for ${label}; running dotnet restore..."
+    MANAGED_DIR="${MANAGED_DIR}" dotnet restore "${sln_path}" --disable-build-servers -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+  fi
+
+  log "Building ${label} (Release) with MANAGED_DIR=${MANAGED_DIR}..."
+  MANAGED_DIR="${MANAGED_DIR}" dotnet build "${sln_path}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+}
+
 build_one() {
   local target="$1"
   require_managed_dir
   case "$target" in
     prophunt)
-      log "Building ValheimPropHunt (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${PH_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      build_solution "ValheimPropHunt" "${PH_SLN}" \
+        "${PH_DIR}/src/ValheimPropHunt/obj/project.assets.json" \
+        "${PH_DIR}/tests/ValheimPropHunt.Tests/obj/project.assets.json"
       ;;
     ttt)
-      log "Building ValheimTTT (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${TTT_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      build_solution "ValheimTTT" "${TTT_SLN}" \
+        "${TTT_DIR}/src/ValheimTTT/obj/project.assets.json" \
+        "${TTT_DIR}/tests/ValheimTTT.Tests/obj/project.assets.json"
       ;;
     flood)
-      log "Building ValheimFlood (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${FLOOD_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      build_solution "ValheimFlood" "${FLOOD_SLN}" \
+        "${FLOOD_DIR}/src/ValheimFlood/obj/project.assets.json" \
+        "${FLOOD_DIR}/tests/ValheimFlood.Tests/obj/project.assets.json"
       ;;
     deathrun)
-      log "Building ValheimDeathrun (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${DR_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      build_solution "ValheimDeathrun" "${DR_SLN}" \
+        "${DR_DIR}/src/ValheimDeathrun/obj/project.assets.json" \
+        "${DR_DIR}/tests/ValheimDeathrun.Tests/obj/project.assets.json"
       ;;
     partyhub)
-      log "Building ValheimPartyHub (Release) with MANAGED_DIR=${MANAGED_DIR}..."
-      MANAGED_DIR="${MANAGED_DIR}" dotnet build "${PHUB_SLN}" -c Release --disable-build-servers --no-restore -m:1 -p:UseSharedCompilation=false -p:ManagedDir="${MANAGED_DIR}" -v:minimal
+      build_solution "ValheimPartyHub" "${PHUB_SLN}" \
+        "${PHUB_DIR}/src/ValheimPartyHub/obj/project.assets.json" \
+        "${PHUB_DIR}/tests/ValheimPartyHub.Tests/obj/project.assets.json"
       ;;
   esac
 }
@@ -1470,7 +1497,7 @@ cmd_stage_server() {
 
   validate_mod "$mod"
   if [[ -z "$target_dir" ]]; then
-    die "Missing <target-dir>. Example: ./scripts/party-mods.sh stage-server ./server-data/BepInEx --mod all"
+    die "Missing <target-dir>. Example: ./scripts/party-mods.sh stage-server ./server-config/bepinex --mod all"
   fi
 
   # Accept either a server root directory or a BepInEx directory directly.

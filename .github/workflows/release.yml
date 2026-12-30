@@ -61,7 +61,15 @@ jobs:
           python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py
 
       - name: Fetch Valheim 1.0 Managed DLLs (anonymous DepotDownloader)
-        run: bash scripts/fetch-valheim-managed.sh
+        run: bash scripts/fetch-valheim-managed.sh --force
+
+      - name: Restore NuGet packages (all 5 solutions)
+        run: |
+          dotnet restore valheim-prop-hunt/ValheimPropHunt.sln
+          dotnet restore valheim-ttt/ValheimTTT.sln
+          dotnet restore valheim-flood/ValheimFlood.sln
+          dotnet restore valheim-deathrun/ValheimDeathrun.sln
+          dotnet restore valheim-party-hub/ValheimPartyHub.sln
 
       - name: Build all 5 mods (Release)
         run: ./scripts/party-mods.sh build --mod all
@@ -121,7 +129,7 @@ jobs:
             ## 1-Click Friend Onboarding Downloads
 
             - **100% Offline All-in-One Zip (`r2modman` / `Gale` -> Settings -> Import local mod):**
-              `ValheimPartySuite-AllInOne-1.0.0.zip`
+              `ValheimPartySuite-AllInOne-1.0.1.zip`
             - **1-Click `r2modman` / `Gale` `.r2z` Profile (`Import / Update -> From file`):**
               `ValheimPartyNight-Profile.r2z`
 

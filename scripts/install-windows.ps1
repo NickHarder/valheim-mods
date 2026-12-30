@@ -78,7 +78,7 @@ $ThunderstoreJotunnVersionApi = "https://thunderstore.io/api/experimental/packag
 $ThunderstoreBepInExApi = "https://thunderstore.io/api/experimental/package/denikson/BepInExPack_Valheim/"
 $ThunderstoreJotunnApi = "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/"
 $SuiteAllInOneZipPattern = "ValheimPartySuite-AllInOne-*.zip"
-$SuiteAllInOneReleaseUrl = "https://github.com/NickHarder/valheim-mods/releases/latest/download/ValheimPartySuite-AllInOne-1.0.0.zip"
+$SuiteAllInOneReleaseUrl = "https://github.com/NickHarder/valheim-mods/releases/latest/download/ValheimPartySuite-AllInOne-1.0.1.zip"
 $SuiteAllInOneShaUrl = "$SuiteAllInOneReleaseUrl.sha256"
 $UserAgent = "ValheimPartyMods-WindowsInstaller/1.2"
 
@@ -612,7 +612,7 @@ function Install-SuiteAllInOneBundle {
     if ($BundleSource.Kind -eq "GitHubSuiteBundle") {
         $dlDir = Join-Path $TempDir "suite-allinone"
         New-Item -ItemType Directory -Path $dlDir -Force | Out-Null
-        $bundleZipPath = Join-Path $dlDir "ValheimPartySuite-AllInOne-1.0.0.zip"
+        $bundleZipPath = Join-Path $dlDir "ValheimPartySuite-AllInOne-1.0.1.zip"
         Write-Info "Submodules not built locally; downloading All-in-One Suite Bundle from GitHub Releases..."
         Invoke-WebRequest -Uri $BundleSource.Path -OutFile $bundleZipPath -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
 

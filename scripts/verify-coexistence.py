@@ -12,7 +12,7 @@ Checks:
   3. 5 disjoint RPC prefixes (PH_, TTT_, VF_, DR_, PHUB_), 4+0 ZDO prefixes (0 ZDO writes in PartyHub),
      4-way AppDomain mutex + read-only PartyHub access, and Pure-BCL Providers/OnRoundCompleted bus.
   4. 5 individual Thunderstore zips + 5-DLL BepInEx staging parity + Friend Bundles
-     (dist/ValheimPartySuite-AllInOne-1.0.0.zip and dist/ValheimPartyNight-Profile.r2z).
+     (dist/ValheimPartySuite-AllInOne-1.0.1.zip and dist/ValheimPartyNight-Profile.r2z).
 
 Options:
   --allow-missing-bundles   Skip failure when root dist/ Friend Bundles have not yet been generated.
@@ -191,7 +191,7 @@ ARCHIVE_SPECS = (
     ),
 )
 
-ALL_IN_ONE_ZIP_NAME = "ValheimPartySuite-AllInOne-1.0.0.zip"
+ALL_IN_ONE_ZIP_NAME = "ValheimPartySuite-AllInOne-1.0.1.zip"
 PROFILE_R2Z_NAME = "ValheimPartyNight-Profile.r2z"
 
 REQUIRED_R2Z_BALANCE_JSONS = (

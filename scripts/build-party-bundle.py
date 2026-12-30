@@ -34,7 +34,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_SUITE_VERSION = "1.0.0"
+DEFAULT_SUITE_VERSION = "1.0.1"
 SUITE_PACKAGE_NAME = "ValheimPartySuite_AllInOne"
 SUITE_WEBSITE_URL = "https://github.com/NickHarder/valheim-mods"
 SUITE_DESCRIPTION = (
@@ -432,7 +432,7 @@ def build_suite_readme_bytes(root_dir: Path, mods: Sequence[ResolvedMod], suite_
         f"{mod_lines}\n\n"
         "## Quick Install (r2modman / Gale)\n"
         "1. Install `denikson-BepInExPack_Valheim` (`5.4.2360`) and `ValheimModding-Jotunn` (`2.30.3`).\n"
-        "2. Click **Settings -> Import local mod** and select `ValheimPartySuite-AllInOne-1.0.0.zip`.\n"
+        f"2. Click **Settings -> Import local mod** and select `ValheimPartySuite-AllInOne-{suite_version}.zip`.\n"
         "3. Launch Valheim and press **`[F2]`** in-game to open the Party Night Command Center.\n"
         "   - Hold **`[Shift+F2]`** anytime to open vanilla Valheim's `ConnectPanel`.\n"
     )

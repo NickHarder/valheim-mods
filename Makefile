@@ -1,6 +1,6 @@
 # Valheim Party Mods — Workspace Makefile
-# Complete 5-Mod Valheim 1.0 Party Suite:
-#   ValheimPropHunt (v1.6.0) | ValheimTTT (v3.5.0) | ValheimFlood (v1.1.0) | ValheimDeathrun (v1.1.0) | ValheimPartyHub (v1.0.0)
+# Complete 5-Mod Valheim 1.0 Party Suite (Suite v1.0.1):
+#   ValheimPartyHub (v1.0.2) | ValheimPropHunt (v1.6.1) | ValheimTTT (v3.5.2) | ValheimFlood (v1.1.2) | ValheimDeathrun (v1.1.2)
 # Wraps scripts/party-mods.sh for one-command setup, build, test, package,
 # friend bundle generation, 5-mod coexistence audit, macOS modded launch, and dedicated server staging.
 
@@ -8,7 +8,7 @@ SHELL := /usr/bin/env bash
 PARTY_CLI := ./scripts/party-mods.sh
 
 MOD ?= all
-TARGET ?= ./server-data/BepInEx
+TARGET ?= ./server-config/bepinex
 FORCE ?=
 BUILD ?=
 REFRESH ?=
@@ -20,20 +20,20 @@ EXTRA_ARGS ?=
 .PHONY: help setup build test package bundle-party-pack verify-coexistence publish-thunderstore launch-macos stage-server
 
 help:
-	@echo "Valheim Party Mods — 5-Mod Suite Workspace Targets"
-	@echo "  Mods: ValheimPropHunt v1.6.0 | ValheimTTT v3.5.0 | ValheimFlood v1.1.0 | ValheimDeathrun v1.1.0 | ValheimPartyHub v1.0.0"
+	@echo "Valheim Party Mods — 5-Mod Suite Workspace Targets (Suite v1.0.1)"
+	@echo "  Mods: ValheimPartyHub v1.0.2 | ValheimPropHunt v1.6.1 | ValheimTTT v3.5.2 | ValheimFlood v1.1.2 | ValheimDeathrun v1.1.2"
 	@echo ""
 	@echo "  make setup                 Fetch Valheim 1.0 Managed DLLs (FORCE=1, LOCAL_MANAGED_DIR=/path)"
 	@echo "  make build                 Build Release binaries (MOD=all|prophunt|ttt|flood|deathrun|partyhub, default: all)"
 	@echo "  make test                  Run Release tests + Cecil audits (MOD=all|prophunt|ttt|flood|deathrun|partyhub)"
 	@echo "  make package               Build verified Thunderstore zips (MOD=all|prophunt|ttt|flood|deathrun|partyhub)"
-	@echo "  make bundle-party-pack     Build 5-mod friend bundles (dist/ValheimPartySuite-AllInOne-1.0.0.zip + .r2z profile)"
+	@echo "  make bundle-party-pack     Build 5-mod friend bundles (dist/ValheimPartySuite-AllInOne-1.0.1.zip + .r2z profile)"
 	@echo "  make verify-coexistence    Run 5-mod parity audit (31 unique hotkeys, 5 mods, 4 quadrants + 0-ZDO Hub, RPCs/ZDOs/zips & friend bundles)"
 	@echo "  make publish-thunderstore  Publish to Thunderstore via tcli (MOD=all|prophunt|ttt|flood|deathrun|partyhub, DRY_RUN=1)"
 	@echo "  make launch-macos          Launch non-destructive macOS profile (MOD=all|prophunt|ttt|flood|deathrun|partyhub,"
 	@echo "                             BUILD=1, REFRESH=1, DRY_RUN=1, ARCH=auto|native|x86_64|arm64)"
 	@echo "  make stage-server          Stage dedicated server BepInEx plugins & starter configs"
-	@echo "                             (TARGET=./server-data/BepInEx, MOD=all|prophunt|ttt|flood|deathrun|partyhub, FORCE=1)"
+	@echo "                             (TARGET=./server-config/bepinex, MOD=all|prophunt|ttt|flood|deathrun|partyhub, FORCE=1)"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make setup"
@@ -42,7 +42,7 @@ help:
 	@echo "  make bundle-party-pack"
 	@echo "  make publish-thunderstore MOD=all DRY_RUN=1"
 	@echo "  make launch-macos MOD=all DRY_RUN=1"
-	@echo "  make stage-server TARGET=./server-data/BepInEx MOD=all"
+	@echo "  make stage-server TARGET=./server-config/bepinex MOD=all"
 
 setup:
 	@$(PARTY_CLI) setup $(if $(FORCE),--force) $(LOCAL_MANAGED_DIR)
