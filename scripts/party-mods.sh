@@ -1402,26 +1402,34 @@ write_partyhub_starter_config() {
 ## Starter server configuration for ValheimPartyHub (com.nharder.valheimpartyhub)
 ## Staged by scripts/party-mods.sh — additional settings auto-populate on first server boot.
 
-[Controls]
+[General]
 
-## Opens the ValheimPartyHub Party Night Command Center modal (default: F2; [Shift+F2] opens vanilla ConnectPanel).
+## Hotkey to toggle the Party Night Hub modal. Hold Shift+F2 to open vanilla Valheim ConnectPanel.
 MenuKey = F2
 
-[Intermission]
+## UI scale multiplier for the Party Night Hub overlay and modal windows.
+UiScale = 1.0
 
-## Duration (seconds) of the Bifrost Intermission overlay & 3-card map/twist vote between playlist legs.
+[Playlist]
+
+## Total Bifrost Intermission countdown duration in seconds between playlist legs.
 IntermissionSeconds = 10
 
-## Maximum wait (seconds) for human players to finish snapshot restoration (Y < 4500m) before advancing.
+## Maximum seconds to wait for human players to finish restoring survival snapshots before clearing the barrier.
 BarrierTimeoutSeconds = 6
 
 [Podium]
 
-## Duration (seconds) to display the Victory Podium ceremony after the final playlist leg.
+## Duration in seconds to display the All-Night Victory Podium ceremony after the final leg.
 PodiumSeconds = 15
 
-## Trigger native local Player.StartEmote celebrations for podium finishers (zero ZDOs spawned).
+## Trigger native Valheim Player.StartEmote celebrations on clients during the Victory Podium ceremony.
 EnablePodiumEmotes = true
+
+[Permissions]
+
+## Optional comma-separated list of additional Steam64 or Steam_<id64> IDs allowed to control playlists and reset standings.
+AdminSteamIds =
 EOF
   log "Wrote starter PartyHub config -> ${cfg_path}"
 }

@@ -6,11 +6,13 @@
 .DESCRIPTION
     Compatible with Windows PowerShell 5.1+ and PowerShell 7+.
     Auto-discovers active r2modman profiles, Gale profiles, or Steam Valheim installs,
-    ensures denikson-BepInExPack_Valheim and ValheimModding-Jotunn (2.30.3+) are installed
+    ensures denikson-BepInExPack_Valheim (5.4.2360) and ValheimModding-Jotunn (2.30.3) are installed
     (unless -SkipDependencies), installs ValheimPropHunt, ValheimTTT, ValheimFlood,
     ValheimDeathrun, and/or ValheimPartyHub from local dist/*.zip packages, local Release
-    net48 DLL builds, or GitHub Releases fallback with SHA-256 verification, and writes
-    non-destructive starter coexistence configs (including com.nharder.valheimpartyhub.cfg).
+    net48 DLL builds, local/GitHub ValheimPartySuite-AllInOne-*.zip bundles (when -Mods All
+    and submodules are not built locally), or per-mod GitHub Releases fallback with SHA-256
+    verification, and writes non-destructive starter coexistence configs (including
+    com.nharder.valheimpartyhub.cfg).
 
 .PARAMETER Mods
     Which mod(s) to install: All (default), PropHunt, TTT, Flood, Deathrun, or PartyHub.
@@ -45,6 +47,7 @@
 
 [CmdletBinding()]
 param(
+    [Alias("Mod")]
     [ValidateSet("All", "PropHunt", "TTT", "Flood", "Deathrun", "PartyHub")]
     [string]$Mods = "All",
     [string]$ProfilePath,
@@ -65,10 +68,19 @@ try {
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$MinJotunnVersion = [Version]"2.30.3"
+$PinnedBepInExVersion = "5.4.2360"
+$PinnedJotunnVersion = "2.30.3"
+$MinJotunnVersion = [Version]$PinnedJotunnVersion
+$PinnedBepInExDownloadUrl = "https://thunderstore.io/package/download/denikson/BepInExPack_Valheim/$PinnedBepInExVersion/"
+$PinnedJotunnDownloadUrl = "https://thunderstore.io/package/download/ValheimModding/Jotunn/$PinnedJotunnVersion/"
+$ThunderstoreBepInExVersionApi = "https://thunderstore.io/api/experimental/package/denikson/BepInExPack_Valheim/$PinnedBepInExVersion/"
+$ThunderstoreJotunnVersionApi = "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/$PinnedJotunnVersion/"
 $ThunderstoreBepInExApi = "https://thunderstore.io/api/experimental/package/denikson/BepInExPack_Valheim/"
 $ThunderstoreJotunnApi = "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/"
-$UserAgent = "ValheimPartyMods-WindowsInstaller/1.1"
+$SuiteAllInOneZipPattern = "ValheimPartySuite-AllInOne-*.zip"
+$SuiteAllInOneReleaseUrl = "https://github.com/NickHarder/valheim-mods/releases/latest/download/ValheimPartySuite-AllInOne-1.0.0.zip"
+$SuiteAllInOneShaUrl = "$SuiteAllInOneReleaseUrl.sha256"
+$UserAgent = "ValheimPartyMods-WindowsInstaller/1.2"
 
 $WorkspaceRoot = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
     Split-Path -Parent $PSScriptRoot
@@ -533,6 +545,165 @@ function Install-ModArtifact {
     }
 }
 
+function Find-LocalSuiteAllInOneZip {
+    $searchDirs = @(
+        (Join-Path $WorkspaceRoot "dist"),
+        (Get-Location).Path
+    )
+    $newestZip = $null
+    foreach ($d in $searchDirs) {
+        if (-not [string]::IsNullOrWhiteSpace($d) -and (Test-Path -LiteralPath $d -PathType Container)) {
+            $cand = Get-ChildItem -LiteralPath $d -Filter $SuiteAllInOneZipPattern -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTimeUtc -Descending |
+                Select-Object -First 1
+            if ($null -ne $cand) {
+                if ($null -eq $newestZip -or $cand.LastWriteTimeUtc -gt $newestZip.LastWriteTimeUtc) {
+                    $newestZip = $cand
+                }
+            }
+        }
+    }
+    return $newestZip
+}
+
+function Resolve-SuiteAllInOneSource {
+    param(
+        [PSCustomObject[]]$ModSources
+    )
+
+    $anyMissingLocal = $false
+    foreach ($src in $ModSources) {
+        if ($null -ne $src -and $src.Kind -eq "GitHubRelease") {
+            $anyMissingLocal = $true
+            break
+        }
+    }
+
+    if (-not $anyMissingLocal) {
+        return $null
+    }
+
+    $localSuiteZip = Find-LocalSuiteAllInOneZip
+    if ($null -ne $localSuiteZip) {
+        return [PSCustomObject]@{
+            DisplayName = "ValheimPartySuite-AllInOne"
+            Kind        = "LocalSuiteBundle"
+            Path        = $localSuiteZip.FullName
+            Note        = "Local All-in-One Suite Bundle ($($localSuiteZip.Name))"
+        }
+    }
+
+    return [PSCustomObject]@{
+        DisplayName = "ValheimPartySuite-AllInOne"
+        Kind        = "GitHubSuiteBundle"
+        Path        = $SuiteAllInOneReleaseUrl
+        Note        = "GitHub Releases All-in-One Suite Bundle (latest)"
+    }
+}
+
+function Install-SuiteAllInOneBundle {
+    param(
+        [PSCustomObject]$BundleSource,
+        [string]$TargetRoot,
+        [string]$TempDir
+    )
+
+    $bundleZipPath = $BundleSource.Path
+    if ($BundleSource.Kind -eq "GitHubSuiteBundle") {
+        $dlDir = Join-Path $TempDir "suite-allinone"
+        New-Item -ItemType Directory -Path $dlDir -Force | Out-Null
+        $bundleZipPath = Join-Path $dlDir "ValheimPartySuite-AllInOne-1.0.0.zip"
+        Write-Info "Submodules not built locally; downloading All-in-One Suite Bundle from GitHub Releases..."
+        Invoke-WebRequest -Uri $BundleSource.Path -OutFile $bundleZipPath -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+
+        try {
+            $shaPath = "$bundleZipPath.sha256"
+            Invoke-WebRequest -Uri $SuiteAllInOneShaUrl -OutFile $shaPath -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+        } catch {
+            Write-Warn "Optional SHA-256 sidecar unavailable for remote All-in-One bundle ($($_.Exception.Message)); continuing."
+        }
+    }
+
+    Verify-OptionalSidecarSha256 -ZipPath $bundleZipPath
+
+    $modSpecs = @(
+        @{ DisplayName = "ValheimPropHunt"; PluginFolder = "ValheimPropHunt"; DllFileName = "ValheimPropHunt.dll" },
+        @{ DisplayName = "ValheimTTT";      PluginFolder = "ValheimTTT";      DllFileName = "ValheimTTT.dll" },
+        @{ DisplayName = "ValheimFlood";    PluginFolder = "ValheimFlood";    DllFileName = "ValheimFlood.dll" },
+        @{ DisplayName = "ValheimDeathrun"; PluginFolder = "ValheimDeathrun"; DllFileName = "ValheimDeathrun.dll" },
+        @{ DisplayName = "ValheimPartyHub"; PluginFolder = "ValheimPartyHub"; DllFileName = "ValheimPartyHub.dll" }
+    )
+
+    $results = New-Object System.Collections.Generic.List[PSCustomObject]
+    $installedDllMap = @{}
+    $configDir = Join-Path $TargetRoot "BepInEx\config"
+    $arenasDestDir = Join-Path $TargetRoot "BepInEx\config\ValheimPropHunt\Arenas"
+    $blueprintsCopied = 0
+
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($bundleZipPath)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $norm = $entry.FullName -replace '\\', '/'
+            if ($norm.EndsWith("/")) {
+                continue
+            }
+            $leaf = Split-Path -Leaf $norm
+            $matchedSpec = $null
+            foreach ($spec in $modSpecs) {
+                if ($leaf -ieq $spec.DllFileName) {
+                    $matchedSpec = $spec
+                    break
+                }
+            }
+
+            if ($null -ne $matchedSpec) {
+                $destDir = Join-Path $TargetRoot ("BepInEx\plugins\" + $matchedSpec.PluginFolder)
+                New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+                $destDll = Join-Path $destDir $matchedSpec.DllFileName
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $destDll, $true)
+                $installedDllMap[$matchedSpec.DisplayName] = $destDll
+            } elseif ($norm -like "config/*.cfg") {
+                New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+                $cfgDest = Join-Path $configDir $leaf
+                if (-not (Test-Path -LiteralPath $cfgDest -PathType Leaf)) {
+                    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $cfgDest, $true)
+                    Write-Ok "Extracted bundle starter config -> $cfgDest"
+                } else {
+                    Write-Info "Keeping existing config: $cfgDest"
+                }
+            } elseif ($norm -like "*.blueprint") {
+                New-Item -ItemType Directory -Path $arenasDestDir -Force | Out-Null
+                $bpDest = Join-Path $arenasDestDir $leaf
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $bpDest, $true)
+                $blueprintsCopied++
+            }
+        }
+    } finally {
+        $zip.Dispose()
+    }
+
+    foreach ($spec in $modSpecs) {
+        if (-not $installedDllMap.ContainsKey($spec.DisplayName)) {
+            throw "All-in-One bundle '$bundleZipPath' did not contain $($spec.DllFileName)."
+        }
+        $destDll = $installedDllMap[$spec.DisplayName]
+        $sha = Get-FileSha256Hex -Path $destDll
+        Write-Ok "Installed $($spec.DllFileName) (from All-in-One bundle) -> $destDll (sha256:$($sha.Substring(0, 12)))"
+        $results.Add([PSCustomObject]@{
+            DisplayName = $spec.DisplayName
+            DestDll     = $destDll
+            Sha256      = $sha
+            Blueprints  = if ($spec.DisplayName -eq "ValheimPropHunt") { $blueprintsCopied } else { 0 }
+        })
+    }
+
+    if ($blueprintsCopied -gt 0) {
+        Write-Ok "Installed $blueprintsCopied Prop Hunt arena blueprint(s) -> $arenasDestDir"
+    }
+
+    return $results
+}
+
 function Write-StarterConfigIfMissing {
     param(
         [string]$TargetRoot,
@@ -651,23 +822,34 @@ CourseCenterZ = -4096
 ## Starter configuration for ValheimPartyHub (com.nharder.valheimpartyhub)
 ## Generated by scripts/install-windows.ps1 — additional settings auto-populate on first launch.
 
-[Controls]
+[General]
 
-## Toggle the ValheimPartyHub Command Center modal (Shift+F2 passes through to vanilla ConnectPanel).
+## Hotkey to toggle the Party Night Hub modal. Hold Shift+F2 to open vanilla Valheim ConnectPanel.
 MenuKey = F2
 
-[Intermission]
+## UI scale multiplier for the Party Night Hub overlay and modal windows.
+UiScale = 1.0
 
-## Total duration (seconds) of the Bifrost Intermission & 3-Card Map/Twist Vote between playlist legs.
+[Playlist]
+
+## Total Bifrost Intermission countdown duration in seconds between playlist legs.
 IntermissionSeconds = 10
 
-## Maximum wait (seconds) for the snapshot-restore barrier before warning on unacked peers.
+## Maximum seconds to wait for human players to finish restoring survival snapshots before clearing the barrier.
 BarrierTimeoutSeconds = 6
 
 [Podium]
 
-## Trigger zero-ZDO native Player.StartEmote animations for champions during the Victory Podium ceremony.
+## Duration in seconds to display the All-Night Victory Podium ceremony after the final leg.
+PodiumSeconds = 15
+
+## Trigger native Valheim Player.StartEmote celebrations on clients during the Victory Podium ceremony.
 EnablePodiumEmotes = true
+
+[Permissions]
+
+## Optional comma-separated list of additional Steam64 or Steam_<id64> IDs allowed to control playlists and reset standings.
+AdminSteamIds =
 "@
         $written.Add((Write-StarterConfigIfMissing -TargetRoot $TargetRoot -ConfigFileName "com.nharder.valheimpartyhub.cfg" -Content $hubCfg))
     }
@@ -675,18 +857,64 @@ EnablePodiumEmotes = true
     return $written
 }
 
-function Install-ThunderstoreBepInEx {
-    param([string]$TargetRoot, [string]$TempDir)
-    Write-Info "Fetching latest denikson-BepInExPack_Valheim from Thunderstore..."
-    $pkg = Invoke-RestMethod -Uri $ThunderstoreBepInExApi -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
-    $url = $pkg.latest.download_url
-    if ([string]::IsNullOrWhiteSpace($url)) {
-        throw "Thunderstore API did not return a download_url for denikson-BepInExPack_Valheim."
+function Download-PinnedThunderstorePackage {
+    param(
+        [string]$PackageLabel,
+        [string]$PinnedVersion,
+        [string]$DirectUrl,
+        [string]$VersionApiUrl,
+        [string]$LatestApiUrl,
+        [string]$OutFile
+    )
+
+    try {
+        Write-Info "Downloading pinned $PackageLabel ($PinnedVersion) from Thunderstore..."
+        Invoke-WebRequest -Uri $DirectUrl -OutFile $OutFile -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+        if ((Test-Path -LiteralPath $OutFile -PathType Leaf) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0)) {
+            return $PinnedVersion
+        }
+        throw "Downloaded archive was empty."
+    } catch {
+        Write-Warn "Direct pinned download for $PackageLabel $PinnedVersion failed ($($_.Exception.Message)); falling back to Thunderstore API..."
     }
 
+    try {
+        $verPkg = Invoke-RestMethod -Uri $VersionApiUrl -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+        $verUrl = if ($null -ne $verPkg -and $null -ne $verPkg.PSObject.Properties["download_url"]) { [string]$verPkg.download_url } else { $null }
+        if (-not [string]::IsNullOrWhiteSpace($verUrl)) {
+            Invoke-WebRequest -Uri $verUrl -OutFile $OutFile -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+            $resolvedVer = if ($null -ne $verPkg.PSObject.Properties["version_number"] -and -not [string]::IsNullOrWhiteSpace([string]$verPkg.version_number)) {
+                [string]$verPkg.version_number
+            } else {
+                $PinnedVersion
+            }
+            return $resolvedVer
+        }
+    } catch {
+        Write-Warn "Thunderstore pinned version API lookup failed for $PackageLabel $PinnedVersion ($($_.Exception.Message)); falling back to latest..."
+    }
+
+    $pkg = Invoke-RestMethod -Uri $LatestApiUrl -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+    $url = $pkg.latest.download_url
+    if ([string]::IsNullOrWhiteSpace($url)) {
+        throw "Thunderstore API did not return a download_url for $PackageLabel."
+    }
+    Invoke-WebRequest -Uri $url -OutFile $OutFile -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+    return [string]$pkg.latest.version_number
+}
+
+function Install-ThunderstoreBepInEx {
+    param([string]$TargetRoot, [string]$TempDir)
     $bepZip = Join-Path $TempDir "BepInExPack_Valheim.zip"
     $bepExtract = Join-Path $TempDir "bepinex_extract"
-    Invoke-WebRequest -Uri $url -OutFile $bepZip -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+    $installedVer = Download-PinnedThunderstorePackage `
+        -PackageLabel "denikson-BepInExPack_Valheim" `
+        -PinnedVersion $PinnedBepInExVersion `
+        -DirectUrl $PinnedBepInExDownloadUrl `
+        -VersionApiUrl $ThunderstoreBepInExVersionApi `
+        -LatestApiUrl $ThunderstoreBepInExApi `
+        -OutFile $bepZip
+
     [System.IO.Compression.ZipFile]::ExtractToDirectory($bepZip, $bepExtract)
 
     $packRoot = Join-Path $bepExtract "BepInExPack_Valheim"
@@ -695,21 +923,21 @@ function Install-ThunderstoreBepInEx {
     }
 
     Copy-Item -Path (Join-Path $packRoot "*") -Destination $TargetRoot -Recurse -Force
-    Write-Ok "Installed denikson-BepInExPack_Valheim ($($pkg.latest.version_number)) into $TargetRoot"
+    Write-Ok "Installed denikson-BepInExPack_Valheim ($installedVer) into $TargetRoot"
 }
 
 function Install-ThunderstoreJotunn {
     param([string]$TargetRoot, [string]$TempDir)
-    Write-Info "Fetching ValheimModding-Jotunn ($MinJotunnVersion+) from Thunderstore..."
-    $pkg = Invoke-RestMethod -Uri $ThunderstoreJotunnApi -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
-    $url = $pkg.latest.download_url
-    if ([string]::IsNullOrWhiteSpace($url)) {
-        throw "Thunderstore API did not return a download_url for ValheimModding-Jotunn."
-    }
-
     $jotZip = Join-Path $TempDir "ValheimModding-Jotunn.zip"
     $jotExtract = Join-Path $TempDir "jotunn_extract"
-    Invoke-WebRequest -Uri $url -OutFile $jotZip -Headers @{ "User-Agent" = $UserAgent } -UseBasicParsing
+    $installedVer = Download-PinnedThunderstorePackage `
+        -PackageLabel "ValheimModding-Jotunn" `
+        -PinnedVersion $PinnedJotunnVersion `
+        -DirectUrl $PinnedJotunnDownloadUrl `
+        -VersionApiUrl $ThunderstoreJotunnVersionApi `
+        -LatestApiUrl $ThunderstoreJotunnApi `
+        -OutFile $jotZip
+
     [System.IO.Compression.ZipFile]::ExtractToDirectory($jotZip, $jotExtract)
 
     $jotDestDir = Join-Path $TargetRoot "BepInEx\plugins\ValheimModding-Jotunn"
@@ -725,7 +953,7 @@ function Install-ThunderstoreJotunn {
         }
         Copy-Item -Path $dlls[0].FullName -Destination (Join-Path $jotDestDir "Jotunn.dll") -Force
     }
-    Write-Ok "Installed ValheimModding-Jotunn ($($pkg.latest.version_number)) into $jotDestDir"
+    Write-Ok "Installed ValheimModding-Jotunn ($installedVer) into $jotDestDir"
 }
 
 function Prompt-YesNo {
@@ -814,6 +1042,12 @@ $partyHubSource = if ($installPartyHub) {
     $null
 }
 
+$suiteBundleSource = if ($Mods -eq "All") {
+    Resolve-SuiteAllInOneSource -ModSources @($phSource, $tttSource, $floodSource, $deathrunSource, $partyHubSource)
+} else {
+    $null
+}
+
 $hasBepInEx = Test-BepInExPresent -TargetRoot $targetRoot
 $jotunnStatus = Get-JotunnStatus -TargetRoot $targetRoot
 
@@ -822,41 +1056,48 @@ if ($DryRun) {
     Write-Host "DRY-RUN PLAN (no files downloaded or modified):" -ForegroundColor Yellow
     Write-Host "  Target Profile   : [$($target.Type)] $targetRoot"
     Write-Host "  Selected Mods    : $Mods"
-    if ($null -ne $phSource) {
-        Write-Host "  ValheimPropHunt  : $($phSource.Note)"
-        Write-Host "    Source         : $($phSource.Path)"
-        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimPropHunt\ValheimPropHunt.dll')"
-        Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimprophunt.cfg')"
-    }
-    if ($null -ne $tttSource) {
-        Write-Host "  ValheimTTT       : $($tttSource.Note)"
-        Write-Host "    Source         : $($tttSource.Path)"
-        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimTTT\ValheimTTT.dll')"
-        Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.valheimttt.mod.cfg')"
-    }
-    if ($null -ne $floodSource) {
-        Write-Host "  ValheimFlood     : $($floodSource.Note)"
-        Write-Host "    Source         : $($floodSource.Path)"
-        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimFlood\ValheimFlood.dll')"
-        Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimflood.cfg')"
-    }
-    if ($null -ne $deathrunSource) {
-        Write-Host "  ValheimDeathrun  : $($deathrunSource.Note)"
-        Write-Host "    Source         : $($deathrunSource.Path)"
-        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimDeathrun\ValheimDeathrun.dll')"
-        Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimdeathrun.cfg')"
-    }
-    if ($null -ne $partyHubSource) {
-        Write-Host "  ValheimPartyHub  : $($partyHubSource.Note)"
-        Write-Host "    Source         : $($partyHubSource.Path)"
-        Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimPartyHub\ValheimPartyHub.dll')"
-        Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimpartyhub.cfg')"
+    if ($null -ne $suiteBundleSource) {
+        Write-Host "  Suite Bundle     : $($suiteBundleSource.Note)"
+        Write-Host "    Source         : $($suiteBundleSource.Path)"
+        Write-Host "    Dest Plugins   : $(Join-Path $targetRoot 'BepInEx\plugins\Valheim{PropHunt,TTT,Flood,Deathrun,PartyHub}\*.dll')"
+        Write-Host "    Starter Configs: $(Join-Path $targetRoot 'BepInEx\config\com.*.cfg') (non-destructive)"
+    } else {
+        if ($null -ne $phSource) {
+            Write-Host "  ValheimPropHunt  : $($phSource.Note)"
+            Write-Host "    Source         : $($phSource.Path)"
+            Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimPropHunt\ValheimPropHunt.dll')"
+            Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimprophunt.cfg')"
+        }
+        if ($null -ne $tttSource) {
+            Write-Host "  ValheimTTT       : $($tttSource.Note)"
+            Write-Host "    Source         : $($tttSource.Path)"
+            Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimTTT\ValheimTTT.dll')"
+            Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.valheimttt.mod.cfg')"
+        }
+        if ($null -ne $floodSource) {
+            Write-Host "  ValheimFlood     : $($floodSource.Note)"
+            Write-Host "    Source         : $($floodSource.Path)"
+            Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimFlood\ValheimFlood.dll')"
+            Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimflood.cfg')"
+        }
+        if ($null -ne $deathrunSource) {
+            Write-Host "  ValheimDeathrun  : $($deathrunSource.Note)"
+            Write-Host "    Source         : $($deathrunSource.Path)"
+            Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimDeathrun\ValheimDeathrun.dll')"
+            Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimdeathrun.cfg')"
+        }
+        if ($null -ne $partyHubSource) {
+            Write-Host "  ValheimPartyHub  : $($partyHubSource.Note)"
+            Write-Host "    Source         : $($partyHubSource.Path)"
+            Write-Host "    Dest           : $(Join-Path $targetRoot 'BepInEx\plugins\ValheimPartyHub\ValheimPartyHub.dll')"
+            Write-Host "    Starter Config : $(Join-Path $targetRoot 'BepInEx\config\com.nharder.valheimpartyhub.cfg')"
+        }
     }
     if ($SkipDependencies) {
         Write-Host "  Dependencies     : SKIPPED (-SkipDependencies)"
     } else {
-        Write-Host ("  BepInEx Status   : " + $(if ($hasBepInEx) { "INSTALLED" } else { "MISSING (will offer to install denikson-BepInExPack_Valheim)" }))
-        Write-Host ("  Jotunn 2.30.3+   : " + $(if ($jotunnStatus.MeetsMin) { "INSTALLED ($($jotunnStatus.Version) at $($jotunnStatus.Path))" } elseif ($jotunnStatus.Found) { "OUTDATED ($($jotunnStatus.Version) < $MinJotunnVersion)" } else { "MISSING (will offer to install ValheimModding-Jotunn)" }))
+        Write-Host ("  BepInEx Status   : " + $(if ($hasBepInEx) { "INSTALLED" } else { "MISSING (will offer to install pinned denikson-BepInExPack_Valheim $PinnedBepInExVersion)" }))
+        Write-Host ("  Jotunn $PinnedJotunnVersion+   : " + $(if ($jotunnStatus.MeetsMin) { "INSTALLED ($($jotunnStatus.Version) at $($jotunnStatus.Path))" } elseif ($jotunnStatus.Found) { "OUTDATED ($($jotunnStatus.Version) < $MinJotunnVersion)" } else { "MISSING (will offer to install pinned ValheimModding-Jotunn $PinnedJotunnVersion)" }))
     }
     Write-Host "========================================================================" -ForegroundColor White
     exit 0
@@ -869,20 +1110,35 @@ try {
     New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
 
     # 1. Install selected mod(s) with SHA-256 verification.
-    if ($null -ne $phSource) {
-        $installedResults.Add((Install-ModArtifact -Source $phSource -TargetRoot $targetRoot -PluginFolderName "ValheimPropHunt" -TempDir $tempDir -CopyBlueprints $true))
+    $installedViaSuiteBundle = $false
+    if ($null -ne $suiteBundleSource) {
+        try {
+            $bundleResults = @(Install-SuiteAllInOneBundle -BundleSource $suiteBundleSource -TargetRoot $targetRoot -TempDir $tempDir)
+            foreach ($r in $bundleResults) {
+                $installedResults.Add($r)
+            }
+            $installedViaSuiteBundle = $true
+        } catch {
+            Write-Warn "All-in-One Suite Bundle install failed ($($_.Exception.Message)); falling back to individual mod sources..."
+        }
     }
-    if ($null -ne $tttSource) {
-        $installedResults.Add((Install-ModArtifact -Source $tttSource -TargetRoot $targetRoot -PluginFolderName "ValheimTTT" -TempDir $tempDir -CopyBlueprints $false))
-    }
-    if ($null -ne $floodSource) {
-        $installedResults.Add((Install-ModArtifact -Source $floodSource -TargetRoot $targetRoot -PluginFolderName "ValheimFlood" -TempDir $tempDir -CopyBlueprints $false))
-    }
-    if ($null -ne $deathrunSource) {
-        $installedResults.Add((Install-ModArtifact -Source $deathrunSource -TargetRoot $targetRoot -PluginFolderName "ValheimDeathrun" -TempDir $tempDir -CopyBlueprints $false))
-    }
-    if ($null -ne $partyHubSource) {
-        $installedResults.Add((Install-ModArtifact -Source $partyHubSource -TargetRoot $targetRoot -PluginFolderName "ValheimPartyHub" -TempDir $tempDir -CopyBlueprints $false))
+
+    if (-not $installedViaSuiteBundle) {
+        if ($null -ne $phSource) {
+            $installedResults.Add((Install-ModArtifact -Source $phSource -TargetRoot $targetRoot -PluginFolderName "ValheimPropHunt" -TempDir $tempDir -CopyBlueprints $true))
+        }
+        if ($null -ne $tttSource) {
+            $installedResults.Add((Install-ModArtifact -Source $tttSource -TargetRoot $targetRoot -PluginFolderName "ValheimTTT" -TempDir $tempDir -CopyBlueprints $false))
+        }
+        if ($null -ne $floodSource) {
+            $installedResults.Add((Install-ModArtifact -Source $floodSource -TargetRoot $targetRoot -PluginFolderName "ValheimFlood" -TempDir $tempDir -CopyBlueprints $false))
+        }
+        if ($null -ne $deathrunSource) {
+            $installedResults.Add((Install-ModArtifact -Source $deathrunSource -TargetRoot $targetRoot -PluginFolderName "ValheimDeathrun" -TempDir $tempDir -CopyBlueprints $false))
+        }
+        if ($null -ne $partyHubSource) {
+            $installedResults.Add((Install-ModArtifact -Source $partyHubSource -TargetRoot $targetRoot -PluginFolderName "ValheimPartyHub" -TempDir $tempDir -CopyBlueprints $false))
+        }
     }
 
     # 2. Emit starter coexistence configs if not already present (never overwrites user configs).
@@ -895,20 +1151,20 @@ try {
         -ForPartyHub $installPartyHub `
         -AllSuiteSelected ($Mods -eq "All"))
 
-    # 3. Ensure BepInExPack_Valheim and Jotunn 2.30.3+ unless -SkipDependencies.
+    # 3. Ensure pinned BepInExPack_Valheim (5.4.2360) and Jotunn (2.30.3) unless -SkipDependencies.
     if (-not $SkipDependencies) {
         if (-not $hasBepInEx) {
             Write-Warn "BepInExPack_Valheim is not installed in '$targetRoot'."
-            if (Prompt-YesNo "Download and install latest denikson-BepInExPack_Valheim from Thunderstore now?" $true) {
+            if (Prompt-YesNo "Download and install pinned denikson-BepInExPack_Valheim ($PinnedBepInExVersion) from Thunderstore now?" $true) {
                 try {
                     Install-ThunderstoreBepInEx -TargetRoot $targetRoot -TempDir $tempDir
                     $hasBepInEx = Test-BepInExPresent -TargetRoot $targetRoot
                 } catch {
                     Write-Warn "Automatic BepInEx download failed: $($_.Exception.Message)"
-                    Write-Warn "Install 'denikson-BepInExPack_Valheim' via r2modman/Gale or https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/"
+                    Write-Warn "Install 'denikson-BepInExPack_Valheim' ($PinnedBepInExVersion) via r2modman/Gale or https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/"
                 }
             } else {
-                Write-Warn "Skipped BepInEx install. Install 'denikson-BepInExPack_Valheim' before launching."
+                Write-Warn "Skipped BepInEx install. Install 'denikson-BepInExPack_Valheim' ($PinnedBepInExVersion) before launching."
             }
         } else {
             Write-Ok "BepInExPack_Valheim detected."
@@ -922,16 +1178,16 @@ try {
                 Write-Warn "Jotunn ($MinJotunnVersion+) was not found under '$targetRoot\BepInEx\plugins'."
             }
 
-            if (Prompt-YesNo "Download and install latest ValheimModding-Jotunn from Thunderstore now?" $true) {
+            if (Prompt-YesNo "Download and install pinned ValheimModding-Jotunn ($PinnedJotunnVersion) from Thunderstore now?" $true) {
                 try {
                     Install-ThunderstoreJotunn -TargetRoot $targetRoot -TempDir $tempDir
                     $jotunnStatus = Get-JotunnStatus -TargetRoot $targetRoot
                 } catch {
                     Write-Warn "Automatic Jotunn download failed: $($_.Exception.Message)"
-                    Write-Warn "Install 'ValheimModding-Jotunn' ($MinJotunnVersion+) via r2modman/Gale or https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/"
+                    Write-Warn "Install 'ValheimModding-Jotunn' ($PinnedJotunnVersion) via r2modman/Gale or https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/"
                 }
             } else {
-                Write-Warn "Skipped Jotunn install. Install 'ValheimModding-Jotunn' ($MinJotunnVersion+) before launching."
+                Write-Warn "Skipped Jotunn install. Install 'ValheimModding-Jotunn' ($PinnedJotunnVersion) before launching."
             }
         } else {
             Write-Ok "Jotunn $($jotunnStatus.Version) detected ($($jotunnStatus.Path))."

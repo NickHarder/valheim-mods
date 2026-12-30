@@ -459,7 +459,7 @@ def build_suite_changelog_bytes(mods: Sequence[ResolvedMod], suite_version: str)
             f"- `{JOTUNN_PKG_NAME}` `{JOTUNN_VERSION[0]}.{JOTUNN_VERSION[1]}.{JOTUNN_VERSION[2]}`",
             "",
             "### Pre-Configured Coexistence Defaults",
-            "- `config/com.nharder.valheimpartyhub.cfg`: `MenuKey = F2` (`[Shift+F2]` vanilla ConnectPanel pass-through), `IntermissionSeconds = 10`, `BarrierTimeoutSeconds = 6`, `EnablePodiumEmotes = true`.",
+            "- `config/com.nharder.valheimpartyhub.cfg`: `[General]` (`MenuKey = F2` with `[Shift+F2]` vanilla ConnectPanel pass-through, `UiScale = 1.0`), `[Playlist]` (`IntermissionSeconds = 10`, `BarrierTimeoutSeconds = 6`), `[Podium]` (`PodiumSeconds = 15`, `EnablePodiumEmotes = true`), `[Permissions]` (`AdminSteamIds =`).",
             "- `config/com.valheimttt.mod.cfg`: `WorldActivationMode = TttWorldNamesOnly` so TTT stays cleanly dormant on survival worlds until launched on a `TTT*` world or via `[F2]` Party Night Hub.",
             "- `config/com.nharder.valheimprophunt.cfg`: NE quadrant `(4096, 5600, 4096)`, `MenuKey = F4`.",
             "- `config/com.nharder.valheimflood.cfg`: NW quadrant `(-4096, 5600, 4096)`, `MenuKey = F7`.",
@@ -623,26 +623,34 @@ EnableCrashRecoverySnapshots = true
     partyhub_cfg = """## Starter coexistence configuration for ValheimPartyHub (com.nharder.valheimpartyhub)
 ## Bundled by scripts/build-party-bundle.py — safe to customize.
 
-[Controls]
+[General]
 
-## Opens the ValheimPartyHub Party Night Command Center modal (default: F2; [Shift+F2] opens vanilla ConnectPanel).
+## Hotkey to toggle the Party Night Hub modal. Hold Shift+F2 to open vanilla Valheim ConnectPanel.
 MenuKey = F2
 
-[Intermission]
+## UI scale multiplier for the Party Night Hub overlay and modal windows.
+UiScale = 1.0
 
-## Duration (seconds) of the Bifrost Intermission overlay & 3-card map/twist vote between playlist legs.
+[Playlist]
+
+## Total Bifrost Intermission countdown duration in seconds between playlist legs.
 IntermissionSeconds = 10
 
-## Maximum wait (seconds) for human players to finish snapshot restoration (Y < 4500m) before advancing.
+## Maximum seconds to wait for human players to finish restoring survival snapshots before clearing the barrier.
 BarrierTimeoutSeconds = 6
 
 [Podium]
 
-## Duration (seconds) to display the Victory Podium ceremony after the final playlist leg.
+## Duration in seconds to display the All-Night Victory Podium ceremony after the final leg.
 PodiumSeconds = 15
 
-## Trigger native local Player.StartEmote celebrations for podium finishers (zero ZDOs spawned).
+## Trigger native Valheim Player.StartEmote celebrations on clients during the Victory Podium ceremony.
 EnablePodiumEmotes = true
+
+[Permissions]
+
+## Optional comma-separated list of additional Steam64 or Steam_<id64> IDs allowed to control playlists and reset standings.
+AdminSteamIds =
 """
 
     return {
@@ -1012,11 +1020,23 @@ def verify_all_in_one_zip(
             raise ValueError(f"{zip_path.name}: com.valheimttt.mod.cfg missing WorldActivationMode = TttWorldNamesOnly")
 
         phub_cfg = zf.read("config/com.nharder.valheimpartyhub.cfg").decode("utf-8")
+        for stale_header in ("[Controls]", "[Intermission]"):
+            if stale_header in phub_cfg:
+                raise ValueError(
+                    f"{zip_path.name}: com.nharder.valheimpartyhub.cfg contains stale header {stale_header!r}"
+                )
         for required_line in (
+            "[General]",
             "MenuKey = F2",
+            "UiScale = 1.0",
+            "[Playlist]",
             "IntermissionSeconds = 10",
             "BarrierTimeoutSeconds = 6",
+            "[Podium]",
+            "PodiumSeconds = 15",
             "EnablePodiumEmotes = true",
+            "[Permissions]",
+            "AdminSteamIds =",
         ):
             if required_line not in phub_cfg:
                 raise ValueError(f"{zip_path.name}: com.nharder.valheimpartyhub.cfg missing {required_line!r}")
@@ -1072,6 +1092,18 @@ def verify_r2z_profile(
                 raise ValueError(
                     f"{r2z_path.name}: export.r2x missing pinned package block for "
                     f"{pkg_name} {major}.{minor}.{patch}"
+                )
+
+        phub_cfg = zf.read("config/com.nharder.valheimpartyhub.cfg").decode("utf-8")
+        for stale_header in ("[Controls]", "[Intermission]"):
+            if stale_header in phub_cfg:
+                raise ValueError(
+                    f"{r2z_path.name}: com.nharder.valheimpartyhub.cfg contains stale header {stale_header!r}"
+                )
+        for required_header in ("[General]", "[Playlist]", "[Podium]", "[Permissions]"):
+            if required_header not in phub_cfg:
+                raise ValueError(
+                    f"{r2z_path.name}: com.nharder.valheimpartyhub.cfg missing {required_header!r}"
                 )
 
         for json_key in balance_keys:

@@ -1,0 +1,141 @@
+name: Release Valheim Party Suite
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag (e.g. v1.0.1) to publish a GitHub Release on manual dispatch'
+        required: false
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-suite:
+    name: Build, Verify & Publish 5-Mod Party Suite Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 8.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache DepotDownloader
+        uses: actions/cache@v4
+        with:
+          path: .tools/depotdownloader
+          key: ${{ runner.os }}-depotdownloader-${{ hashFiles('scripts/fetch-valheim-managed.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-depotdownloader-
+
+      - name: Cache Valheim 1.0 Managed DLLs
+        uses: actions/cache@v4
+        with:
+          path: .valheim-server/valheim_server_Data/Managed
+          key: ${{ runner.os }}-valheim-managed-${{ hashFiles('scripts/managed_filelist.txt', 'scripts/fetch-valheim-managed.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-valheim-managed-
+
+      - name: Lint workspace scripts
+        run: |
+          bash -n scripts/*.sh
+          python3 -m py_compile scripts/verify-coexistence.py scripts/build-party-bundle.py
+
+      - name: Fetch Valheim 1.0 Managed DLLs (anonymous DepotDownloader)
+        run: bash scripts/fetch-valheim-managed.sh
+
+      - name: Build all 5 mods (Release)
+        run: ./scripts/party-mods.sh build --mod all
+
+      - name: Test all 5 mods (Release + Mono.Cecil Valheim 1.0 audits)
+        run: ./scripts/party-mods.sh test --mod all
+
+      - name: Package Thunderstore archives (all 5 mods)
+        run: ./scripts/party-mods.sh package --mod all
+
+      - name: Build Friend Party Bundles (All-in-One zip + .r2z profile)
+        run: ./scripts/party-mods.sh bundle-party-pack
+
+      - name: Verify 5-mod coexistence & Friend Bundle release parity
+        run: ./scripts/party-mods.sh verify-coexistence
+
+      - name: Upload workflow release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: valheim-party-suite-release-assets
+          path: |
+            dist/ValheimPartySuite-AllInOne-*.zip*
+            dist/ValheimPartyNight-Profile.r2z*
+            valheim-prop-hunt/dist/ValheimPropHunt-*.zip*
+            valheim-ttt/dist/ValheimTTT-*.zip*
+            valheim-flood/dist/ValheimFlood-*.zip*
+            valheim-deathrun/dist/ValheimDeathrun-*.zip*
+            valheim-party-hub/dist/ValheimPartyHub-*.zip*
+          if-no-files-found: error
+
+      - name: Resolve release tag
+        id: release_meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "${GITHUB_OUTPUT}"
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+          elif [[ -n "${INPUT_TAG:-}" ]]; then
+            echo "tag=${INPUT_TAG}" >> "${GITHUB_OUTPUT}"
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "tag=" >> "${GITHUB_OUTPUT}"
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+          fi
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+
+      - name: Publish GitHub Release (NickHarder/valheim-mods)
+        if: steps.release_meta.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: Valheim 1.0 Party Gamemodes Suite ${{ steps.release_meta.outputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ## 1-Click Friend Onboarding Downloads
+
+            - **100% Offline All-in-One Zip (`r2modman` / `Gale` -> Settings -> Import local mod):**
+              `ValheimPartySuite-AllInOne-1.0.0.zip`
+            - **1-Click `r2modman` / `Gale` `.r2z` Profile (`Import / Update -> From file`):**
+              `ValheimPartyNight-Profile.r2z`
+
+            ### Pinned Valheim 1.0 Runtime Matrix
+            - `denikson-BepInExPack_Valheim` `5.4.2360`
+            - `ValheimModding-Jotunn` `2.30.3`
+            - `HarmonyX` `2.10.2`
+
+            All 5 individual Thunderstore archives (`ValheimPropHunt`, `ValheimTTT`, `ValheimFlood`, `ValheimDeathrun`, `ValheimPartyHub`) and `.sha256` checksum sidecars are attached below.
+          files: |
+            dist/ValheimPartySuite-AllInOne-*.zip*
+            dist/ValheimPartyNight-Profile.r2z*
+            valheim-prop-hunt/dist/ValheimPropHunt-*.zip*
+            valheim-ttt/dist/ValheimTTT-*.zip*
+            valheim-flood/dist/ValheimFlood-*.zip*
+            valheim-deathrun/dist/ValheimDeathrun-*.zip*
+            valheim-party-hub/dist/ValheimPartyHub-*.zip*
