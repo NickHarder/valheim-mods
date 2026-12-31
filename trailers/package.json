@@ -1,0 +1,48 @@
+{
+  "name": "trailers",
+  "version": "1.0.0",
+  "description": "My Remotion video",
+  "repository": {},
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.552",
+    "@remotion/google-fonts": "4.0.552",
+    "@remotion/media": "4.0.552",
+    "@remotion/paths": "4.0.552",
+    "@remotion/transitions": "4.0.552",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.552",
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.15.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "dev": "remotion studio --port=3100",
+    "studio": "remotion studio --port=3100",
+    "build": "remotion bundle",
+    "upgrade": "remotion upgrade",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src && tsc --noEmit",
+    "audio": "python3 scripts/generate-audio.py",
+    "render:suite": "remotion render PartySuiteTrailer out/ValheimPartySuite-Trailer.mp4",
+    "render:prophunt": "remotion render PropHuntTrailer out/ValheimPropHunt-Trailer.mp4",
+    "render:ttt": "remotion render TttTrailer out/ValheimTTT-Trailer.mp4",
+    "render:flood": "remotion render FloodTrailer out/ValheimFlood-Trailer.mp4",
+    "render:deathrun": "remotion render DeathrunTrailer out/ValheimDeathrun-Trailer.mp4",
+    "render:all": "npm run render:suite && npm run render:prophunt && npm run render:ttt && npm run render:flood && npm run render:deathrun",
+    "render:posters": "remotion still SuitePoster out/SuitePoster.png && remotion still PropHuntPoster out/PropHuntPoster.png && remotion still TttPoster out/TttPoster.png && remotion still FloodPoster out/FloodPoster.png && remotion still DeathrunPoster out/DeathrunPoster.png"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

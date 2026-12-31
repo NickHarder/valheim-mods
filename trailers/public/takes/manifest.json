@@ -1,0 +1,217 @@
+{
+  "generatedAtUtc": "2026-12-30T21:11:06.7319040Z",
+  "filter": "ph_morph,ph_closecall,ph_crowd,ttt_paranoia,ttt_sabotage,ttt_detective,flood_drakkar,dr_lever_drop,dr_crushers,dr_spleef,dr_potato_siege",
+  "world": "TTT_PartyTrailerStage",
+  "profile": "party_trailer_actor",
+  "resolution": "1920x1080",
+  "musicStems": [
+    {
+      "id": "music_meadows",
+      "trackName": "music_meadows",
+      "path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/real-audio/music_meadows.wav",
+      "durationSec": 22.72,
+      "sampleRate": 48000,
+      "peakDbFs": 0,
+      "rmsDbFs": -12,
+      "totalSamples": 2181120
+    },
+    {
+      "id": "music_sailing",
+      "trackName": "music_sailing",
+      "path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/real-audio/music_sailing.wav",
+      "durationSec": 43.52,
+      "sampleRate": 48000,
+      "peakDbFs": 0,
+      "rmsDbFs": -12,
+      "totalSamples": 4177920
+    },
+    {
+      "id": "music_combat",
+      "trackName": "music_combat",
+      "path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/real-audio/music_combat.wav",
+      "durationSec": 51.925,
+      "sampleRate": 48000,
+      "peakDbFs": 0,
+      "rmsDbFs": -12,
+      "totalSamples": 4984832
+    }
+  ],
+  "takes": [
+    {
+      "takeId": "ph_morph",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_morph.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_morph.png",
+      "framesWritten": 138,
+      "durationSec": 4.6,
+      "audioPeakDbFs": -28.508,
+      "audioRmsDbFs": -46.146,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "ph_closecall",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_closecall.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_closecall.png",
+      "framesWritten": 166,
+      "durationSec": 5.533,
+      "audioPeakDbFs": -3.705,
+      "audioRmsDbFs": -19.464,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "ph_crowd",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_crowd.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_crowd.png",
+      "framesWritten": 151,
+      "durationSec": 5.033,
+      "audioPeakDbFs": -18.231,
+      "audioRmsDbFs": -39.252,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "ttt_paranoia",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ttt_paranoia.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ttt_paranoia.png",
+      "framesWritten": 166,
+      "durationSec": 5.533,
+      "audioPeakDbFs": -23.476,
+      "audioRmsDbFs": -42.614,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "ttt_sabotage",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ttt_sabotage.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ttt_sabotage.png",
+      "framesWritten": 167,
+      "durationSec": 5.567,
+      "audioPeakDbFs": -12.02,
+      "audioRmsDbFs": -33.889,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "ttt_detective",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ttt_detective.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ttt_detective.png",
+      "framesWritten": 180,
+      "durationSec": 6,
+      "audioPeakDbFs": -20.332,
+      "audioRmsDbFs": -36.443,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "flood_drakkar",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/flood_drakkar.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/flood_drakkar.png",
+      "framesWritten": 189,
+      "durationSec": 6.3,
+      "audioPeakDbFs": 0,
+      "audioRmsDbFs": -15.629,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "dr_lever_drop",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_lever_drop.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_lever_drop.png",
+      "framesWritten": 168,
+      "durationSec": 5.6,
+      "audioPeakDbFs": -14.22,
+      "audioRmsDbFs": -34.601,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "dr_crushers",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_crushers.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_crushers.png",
+      "framesWritten": 152,
+      "durationSec": 5.067,
+      "audioPeakDbFs": -11.68,
+      "audioRmsDbFs": -29.693,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "dr_spleef",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_spleef.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_spleef.png",
+      "framesWritten": 181,
+      "durationSec": 6.033,
+      "audioPeakDbFs": -10.707,
+      "audioRmsDbFs": -34.967,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "dr_potato_siege",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_potato_siege.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/dr_potato_siege.png",
+      "framesWritten": 165,
+      "durationSec": 5.5,
+      "audioPeakDbFs": -22.458,
+      "audioRmsDbFs": -40.321,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "suite_campfire",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/suite_campfire.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/suite_campfire.png",
+      "framesWritten": 0,
+      "durationSec": 0,
+      "audioPeakDbFs": 0,
+      "audioRmsDbFs": 0,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "suite_podium",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/suite_podium.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/suite_podium.png",
+      "framesWritten": 0,
+      "durationSec": 0,
+      "audioPeakDbFs": 0,
+      "audioRmsDbFs": 0,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "ph_escape",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_escape.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/ph_escape.png",
+      "framesWritten": 0,
+      "durationSec": 0,
+      "audioPeakDbFs": 0,
+      "audioRmsDbFs": 0,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "flood_build",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/flood_build.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/flood_build.png",
+      "framesWritten": 0,
+      "durationSec": 0,
+      "audioPeakDbFs": 0,
+      "audioRmsDbFs": 0,
+      "success": true,
+      "error": ""
+    },
+    {
+      "takeId": "flood_boil_sink",
+      "mp4Path": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/flood_boil_sink.mp4",
+      "pngPath": "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes/flood_boil_sink.png",
+      "framesWritten": 0,
+      "durationSec": 0,
+      "audioPeakDbFs": 0,
+      "audioRmsDbFs": 0,
+      "success": true,
+      "error": ""
+    }
+  ]
+}

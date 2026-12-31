@@ -16,3 +16,11 @@ __pycache__/
 .vs/
 .idea/
 Environment.props
+trailers/node_modules/
+trailers/out/
+trailers/public/takes/*.mp4
+trailers/public/takes/*.png
+trailers/public/real-audio/*.wav
+trailers/raw-takes/
+tools/ValheimTrailerDirector/bin/
+tools/ValheimTrailerDirector/obj/

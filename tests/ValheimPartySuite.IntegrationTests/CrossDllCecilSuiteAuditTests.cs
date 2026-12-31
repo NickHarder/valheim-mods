@@ -574,6 +574,50 @@ namespace ValheimPartySuite.IntegrationTests
             Assert.True(errors.Count == 0, "AppDomain bus key parity audit failed:\n" + string.Join("\n", errors));
         }
 
+        [Fact]
+        public void Invariant12_AllAssemblyReferencesInAllFiveDlls_ResolveToRealValheim10ManagedOrBepInExDlls()
+        {
+            string root = LocateWorkspaceRoot();
+            string managedDir = Path.Combine(root, ".valheim-server", "valheim_server_Data", "Managed");
+            if (!Directory.Exists(managedDir))
+            {
+                return;
+            }
+
+            var availableDllNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "BepInEx",
+                "0Harmony",
+                "Jotunn"
+            };
+
+            foreach (string dll in Directory.GetFiles(managedDir, "*.dll", SearchOption.TopDirectoryOnly))
+            {
+                availableDllNames.Add(Path.GetFileNameWithoutExtension(dll));
+            }
+
+            var errors = new List<string>();
+            foreach (ModArtifactSpec spec in SuiteMods)
+            {
+                string dllPath = Path.Combine(root, spec.RelativeDllPath);
+                using AssemblyDefinition asm = ReadAssemblyMetadataOnly(dllPath);
+                foreach (AssemblyNameReference asmRef in asm.MainModule.AssemblyReferences)
+                {
+                    if (!availableDllNames.Contains(asmRef.Name))
+                    {
+                        errors.Add(
+                            $"{spec.ModId}: Unresolvable AssemblyReference '{asmRef.Name} ({asmRef.Version})' " +
+                            $"missing from Valheim 1.0 Managed/BepInEx runtime.");
+                    }
+                }
+            }
+
+            Assert.True(
+                errors.Count == 0,
+                "All 5 mod DLLs must only reference assemblies present in Valheim 1.0 Managed/BepInEx:\n" +
+                string.Join("\n", errors));
+        }
+
         // -----------------------------------------------------------------
         // Mono.Cecil Static Inspection Helpers (Zero System.Reflection Loads)
         // -----------------------------------------------------------------
