@@ -1,0 +1,164 @@
+{
+  "generator": "scripts/generate-custom-models.py",
+  "coordinate_system": "Unity Left-Handed (+X Right, +Y Up, +Z Front/Forward, meters, Y=0 ground)",
+  "winding": "Clockwise viewed from outside in Unity LH space; algebraic cross(v1-v0, v2-v0) points outward along vn",
+  "normal_encoding": "Unity Desktop DXT5nm (R=255, G=ny, B=255, A=nx)",
+  "texture_size": 256,
+  "models": {
+    "midgard_gather_totem": {
+      "unique_vertices": 1107,
+      "unique_uvs": 158,
+      "unique_normals": 766,
+      "triangles": 2008,
+      "bounds_min": [
+        -0.6633,
+        -0.35,
+        -0.2939
+      ],
+      "bounds_max": [
+        0.6633,
+        3.1,
+        0.4885
+      ],
+      "dimensions_m": [
+        1.3266,
+        3.45,
+        0.7824
+      ],
+      "signed_volume_m3": 1.00247,
+      "inverted_faces": 0,
+      "emissive_texels": 1353,
+      "files": {
+        "obj": "assets/custom-models/midgard_gather_totem/midgard_gather_totem.obj",
+        "albedo": "assets/custom-models/midgard_gather_totem/midgard_gather_totem_albedo.png",
+        "normal": "assets/custom-models/midgard_gather_totem/midgard_gather_totem_normal.png",
+        "emission": "assets/custom-models/midgard_gather_totem/midgard_gather_totem_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_midgard_gather_totem.png"
+      }
+    },
+    "ttt_blood_oath_stone": {
+      "unique_vertices": 475,
+      "unique_uvs": 137,
+      "unique_normals": 569,
+      "triangles": 850,
+      "bounds_min": [
+        -0.7095,
+        -0.35,
+        -0.4512
+      ],
+      "bounds_max": [
+        0.7507,
+        2.6,
+        0.7345
+      ],
+      "dimensions_m": [
+        1.4601,
+        2.95,
+        1.1857
+      ],
+      "signed_volume_m3": 1.33705,
+      "inverted_faces": 0,
+      "emissive_texels": 6363,
+      "files": {
+        "obj": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone.obj",
+        "albedo": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_albedo.png",
+        "normal": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_normal.png",
+        "emission": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ttt_blood_oath_stone.png"
+      }
+    },
+    "flood_dragon_prow": {
+      "unique_vertices": 714,
+      "unique_uvs": 139,
+      "unique_normals": 691,
+      "triangles": 1300,
+      "bounds_min": [
+        -0.2778,
+        -0.15,
+        -0.571
+      ],
+      "bounds_max": [
+        0.2778,
+        2.0089,
+        0.77
+      ],
+      "dimensions_m": [
+        0.5556,
+        2.1589,
+        1.341
+      ],
+      "signed_volume_m3": 0.34598,
+      "inverted_faces": 0,
+      "emissive_texels": 2969,
+      "files": {
+        "obj": "assets/custom-models/flood_dragon_prow/flood_dragon_prow.obj",
+        "albedo": "assets/custom-models/flood_dragon_prow/flood_dragon_prow_albedo.png",
+        "normal": "assets/custom-models/flood_dragon_prow/flood_dragon_prow_normal.png",
+        "emission": "assets/custom-models/flood_dragon_prow/flood_dragon_prow_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_dragon_prow.png"
+      }
+    },
+    "deathrun_loki_pedestal": {
+      "unique_vertices": 460,
+      "unique_uvs": 123,
+      "unique_normals": 337,
+      "triangles": 804,
+      "bounds_min": [
+        -0.44,
+        -0.25,
+        -0.44
+      ],
+      "bounds_max": [
+        0.44,
+        1.114,
+        0.44
+      ],
+      "dimensions_m": [
+        0.88,
+        1.364,
+        0.88
+      ],
+      "signed_volume_m3": 0.56909,
+      "inverted_faces": 0,
+      "emissive_texels": 4916,
+      "files": {
+        "obj": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal.obj",
+        "albedo": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal_albedo.png",
+        "normal": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal_normal.png",
+        "emission": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_loki_pedestal.png"
+      }
+    },
+    "deathrun_frost_obelisk": {
+      "unique_vertices": 352,
+      "unique_uvs": 64,
+      "unique_normals": 218,
+      "triangles": 612,
+      "bounds_min": [
+        -0.4005,
+        -0.2,
+        -0.46
+      ],
+      "bounds_max": [
+        0.3984,
+        2.05,
+        0.46
+      ],
+      "dimensions_m": [
+        0.7989,
+        2.25,
+        0.92
+      ],
+      "signed_volume_m3": 0.48542,
+      "inverted_faces": 0,
+      "emissive_texels": 17076,
+      "files": {
+        "obj": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk.obj",
+        "albedo": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_albedo.png",
+        "normal": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_normal.png",
+        "emission": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_frost_obelisk.png"
+      }
+    }
+  }
+}

@@ -308,27 +308,29 @@ namespace ValheimTrailerDirector.Staging
             LogInfo("=== Starting Silent 12-Shot Real In-Game Valheim 1.0 Screenshot Gallery Capture ===");
             AudioListener.volume = 0f;
             CinemaCameraRig.SuppressAllHuds = false;
+            HideJotunnDebugInfoPanel();
             Directory.CreateDirectory(AutoWorldBootstrapper.OutputDir);
 
             int captured = 0;
 
-            // Shot 1: Physical In-World Party Gather Totem & Gjallarhorn Stand + Orbiting Wisplight + Escape Menu Card below Minimap
+            // Shot 1: Custom 3D Carved Gather Totem & Hanging Gjallarhorn + Crackling Campfire + Orbiting Wisplight + Native Jotunn Wood Escape Card
             yield return StopAllAndSettle(1.0f);
             SetMood("Clear", 0.45f, 0.12f);
             AutoWorldBootstrapper.PrepareHeroActor(Player.m_localPlayer);
+            HideJotunnDebugInfoPanel();
             RunCommand("party totem");
-            yield return new WaitForSecondsRealtime(0.5f);
-            SetClearOrbitShot(GetLocalPlayerCenter(), 5.2f, 2.1f, GetLocalPlayerYaw() + 145f, 48f, 1.35f);
+            yield return new WaitForSecondsRealtime(0.75f);
+            SetClearOrbitShot(GetLocalPlayerCenter(), 4.35f, 1.85f, GetLocalPlayerYaw() + 148f, 46f, 1.45f);
             yield return new WaitForSecondsRealtime(0.8f);
             try { Menu.instance?.Show(); } catch { }
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(0.65f);
             yield return CapturePngWithFallbackCoroutine("ingame_01_escape_menu_launcher.png", preferCompositeUi: true, onSuccess: () => captured++);
             try { Menu.instance?.Hide(); } catch { }
             yield return new WaitForSecondsRealtime(0.35f);
 
-            // Shot 2: Weathered-Wood & Hammered-Gold [F2] Party Night War-Table Modal
+            // Shot 2: Native Valheim Jotunn Wood uGUI [F2] Party Night Hub (2x2 Illustrated Trial Cards)
             TrySetPartyHubModalOpen(true);
-            yield return new WaitForSecondsRealtime(0.7f);
+            yield return new WaitForSecondsRealtime(0.75f);
             yield return CapturePngWithFallbackCoroutine("ingame_02_party_hub_modal.png", preferCompositeUi: true, onSuccess: () => captured++);
             TrySetPartyHubModalOpen(false);
             CinemaCameraRig.Release();
@@ -416,12 +418,14 @@ namespace ValheimTrailerDirector.Staging
             StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
             yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
             AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            TryGrantLocalFloodGold(1200);
+            yield return new WaitForSecondsRealtime(0.25f);
             TryInvokeFloodShipwrightRequest("shipwright_hull:longship");
-            yield return new WaitForSecondsRealtime(1.0f);
+            yield return new WaitForSecondsRealtime(1.1f);
             TryInvokeFloodShipwrightRequest("shipwright_mount:turret");
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(0.65f);
             TryInvokeFloodShipwrightRequest("shipwright_mount:ward");
-            yield return new WaitForSecondsRealtime(0.8f);
+            yield return new WaitForSecondsRealtime(0.85f);
             CinemaCameraRig.SuppressAllHuds = false;
             SetClearOrbitShot(GetLocalPlayerCenter(), 14.5f, 6.2f, GetLocalPlayerYaw() + 68f, 52f, 1.5f);
             yield return new WaitForSecondsRealtime(0.65f);
@@ -727,6 +731,79 @@ namespace ValheimTrailerDirector.Staging
                 3.5f,
                 fov,
                 lookHeightOffset);
+        }
+
+        private static void HideJotunnDebugInfoPanel()
+        {
+            try
+            {
+                Player.m_debugMode = false;
+                MonoBehaviour[] all = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] == null) continue;
+                    string tn = all[i].GetType().FullName ?? string.Empty;
+                    if (tn.IndexOf("Jotunn.DebugUtils.DebugInfo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        tn.IndexOf("Jotunn.DebugUtils.HoverInfo", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        all[i].enabled = false;
+                        if (all[i].gameObject != null && all[i].gameObject.name.IndexOf("Debug", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            all[i].gameObject.SetActive(false);
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static void TryGrantLocalFloodGold(int amount)
+        {
+            try
+            {
+                Player local = Player.m_localPlayer;
+                if (local == null) return;
+                long peerId = ZNet.GetUID();
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type st = assemblies[i].GetType("ValheimFlood.Match.FloodStateMachine", false);
+                    if (st == null) continue;
+                    MethodInfo grant = st.GetMethod("GrantGoldServer", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (grant != null)
+                    {
+                        ParameterInfo[] ps = grant.GetParameters();
+                        if (ps.Length == 2)
+                        {
+                            grant.Invoke(null, new object[] { peerId, amount });
+                            return;
+                        }
+                    }
+
+                    // Fallback: directly increment local peer's PersonalGold in FloodStateMachine's participant dictionary
+                    FieldInfo pf = st.GetField("_participants", BindingFlags.NonPublic | BindingFlags.Static);
+                    if (pf?.GetValue(null) is System.Collections.IDictionary dict)
+                    {
+                        foreach (System.Collections.DictionaryEntry entry in dict)
+                        {
+                            object rec = entry.Value;
+                            if (rec == null) continue;
+                            FieldInfo gf = rec.GetType().GetField("PersonalGold", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                            if (gf != null && gf.FieldType == typeof(int))
+                            {
+                                int cur = (int)gf.GetValue(rec);
+                                gf.SetValue(rec, cur + amount);
+                            }
+                        }
+                    }
+
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] TryGrantLocalFloodGold({amount}) warning: {ex.Message}");
+            }
         }
 
         private static void TryInvokeFloodShipwrightRequest(string templateId)
