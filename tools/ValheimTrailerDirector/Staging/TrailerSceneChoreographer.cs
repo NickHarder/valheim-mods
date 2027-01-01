@@ -303,203 +303,435 @@ namespace ValheimTrailerDirector.Staging
             Application.Quit(0);
         }
 
+        private static bool ShouldCaptureScreenshotShot(int shotNumber, string modTag)
+        {
+            string raw = AutoWorldBootstrapper.FilterRaw;
+            if (string.IsNullOrWhiteSpace(raw) ||
+                string.Equals(raw, "all", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw, "screenshots", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string numStr = shotNumber.ToString(CultureInfo.InvariantCulture);
+            string paddedStr = shotNumber.ToString("D2", CultureInfo.InvariantCulture);
+            string[] tokens = raw.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string tok = tokens[i].Trim();
+                if (string.Equals(tok, numStr, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(tok, paddedStr, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(tok, "shot" + numStr, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(tok, "ingame_" + paddedStr, StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrEmpty(modTag) && string.Equals(tok, modTag, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void HideTutorialRavens()
+        {
+            try
+            {
+                Raven[] ravens = UnityEngine.Object.FindObjectsByType<Raven>(FindObjectsSortMode.None);
+                for (int i = 0; i < ravens.Length; i++)
+                {
+                    if (ravens[i] != null && ravens[i].gameObject != null)
+                    {
+                        ravens[i].gameObject.SetActive(false);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static Vector3 GetLocalShipOrPlayerCenter()
+        {
+            try
+            {
+                Player local = Player.m_localPlayer;
+                if (local != null)
+                {
+                    Ship standing = local.GetStandingOnShip();
+                    if (standing != null)
+                    {
+                        return standing.transform.position;
+                    }
+
+                    Ship[] ships = UnityEngine.Object.FindObjectsByType<Ship>(FindObjectsSortMode.None);
+                    Ship best = null;
+                    float bestDist = 28f;
+                    Vector3 p = local.transform.position;
+                    for (int i = 0; i < ships.Length; i++)
+                    {
+                        if (ships[i] == null) continue;
+                        float d = Vector3.Distance(ships[i].transform.position, p);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            best = ships[i];
+                        }
+                    }
+
+                    if (best != null)
+                    {
+                        return best.transform.position;
+                    }
+                }
+            }
+            catch { }
+
+            return GetLocalPlayerCenter();
+        }
+
+        private static float GetLocalShipOrPlayerYaw()
+        {
+            try
+            {
+                Player local = Player.m_localPlayer;
+                if (local != null)
+                {
+                    Ship standing = local.GetStandingOnShip();
+                    if (standing != null)
+                    {
+                        return standing.transform.eulerAngles.y;
+                    }
+
+                    Ship[] ships = UnityEngine.Object.FindObjectsByType<Ship>(FindObjectsSortMode.None);
+                    Ship best = null;
+                    float bestDist = 28f;
+                    Vector3 p = local.transform.position;
+                    for (int i = 0; i < ships.Length; i++)
+                    {
+                        if (ships[i] == null) continue;
+                        float d = Vector3.Distance(ships[i].transform.position, p);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            best = ships[i];
+                        }
+                    }
+
+                    if (best != null)
+                    {
+                        return best.transform.eulerAngles.y;
+                    }
+                }
+            }
+            catch { }
+
+            return GetLocalPlayerYaw();
+        }
+
         private static IEnumerator RunInGameScreenshotGalleryPipeline()
         {
-            LogInfo("=== Starting Silent 12-Shot Real In-Game Valheim 1.0 Screenshot Gallery Capture ===");
+            LogInfo($"=== Starting Silent Real In-Game Valheim 1.0 Screenshot Gallery Capture (filter='{AutoWorldBootstrapper.FilterRaw}') ===");
             AudioListener.volume = 0f;
             CinemaCameraRig.SuppressAllHuds = false;
             HideJotunnDebugInfoPanel();
+            HideTutorialRavens();
             Directory.CreateDirectory(AutoWorldBootstrapper.OutputDir);
 
             int captured = 0;
+            int requested = 0;
 
-            // Shot 1: Custom 3D Carved Gather Totem & Hanging Gjallarhorn + Crackling Campfire + Orbiting Wisplight + Native Jotunn Wood Escape Card
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.45f, 0.12f);
-            AutoWorldBootstrapper.PrepareHeroActor(Player.m_localPlayer);
-            HideJotunnDebugInfoPanel();
-            RunCommand("party totem");
-            yield return new WaitForSecondsRealtime(0.75f);
-            SetClearOrbitShot(GetLocalPlayerCenter(), 4.35f, 1.85f, GetLocalPlayerYaw() + 148f, 46f, 1.45f);
-            yield return new WaitForSecondsRealtime(0.8f);
-            try { Menu.instance?.Show(); } catch { }
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_01_escape_menu_launcher.png", preferCompositeUi: true, onSuccess: () => captured++);
-            try { Menu.instance?.Hide(); } catch { }
-            yield return new WaitForSecondsRealtime(0.35f);
-
-            // Shot 2: Native Valheim Jotunn Wood uGUI [F2] Party Night Hub (2x2 Illustrated Trial Cards)
-            TrySetPartyHubModalOpen(true);
-            yield return new WaitForSecondsRealtime(0.75f);
-            yield return CapturePngWithFallbackCoroutine("ingame_02_party_hub_modal.png", preferCompositeUi: true, onSuccess: () => captured++);
-            TrySetPartyHubModalOpen(false);
-            CinemaCameraRig.Release();
-            yield return new WaitForSecondsRealtime(0.35f);
-
-            // Shot 3: Prop Hunt — Living Sunlit Open-World Meadows (natural outdoor boulder disguise + UI Skin B + guard_stone perimeter)
-            SetMood("Clear", 0.45f, 0.12f);
-            RunCommand("ph bots 2");
-            RunCommand("ph hiderbots 3");
-            RunCommand("ph practice hider OpenWorldMeadows");
-            yield return WaitForClearScreenAndSettle(3.6f, 20.0f);
-            Vector3 phPos = GetLocalPlayerPos();
-            Vector3 rockPos = ResolveGroundNear(phPos + GetLocalPlayerForward() * 2.3f);
-            SpawnStagePrefab("Rock_4", rockPos, Quaternion.identity);
-            TryPropHuntMorphIntoProp("Rock_4");
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 6.2f, 2.6f, GetLocalPlayerYaw() + 32f, 48f, 0.9f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_03_prophunt_openworld_meadows.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
-            CleanupStageObjects();
-
-            // Shot 4: Prop Hunt — GuessWho inside Enclosed 2-Story VikingGreatHall (grand nave view: chandeliers, feast tables, barrel racks, cross-braced loft)
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.46f, 0.10f);
-            RunCommand("ph mode guesswho");
-            RunCommand("ph bots 3");
-            RunCommand("ph hiderbots 4");
-            RunCommand("ph start VikingGreatHall");
-            yield return WaitForClearScreenAndSettle(4.8f, 22.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            TryPositionPlayerInGreatHallGrandNave();
-            yield return new WaitForSecondsRealtime(0.45f);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 5.4f, 2.35f, -90f, 60f, 1.85f, allowHighFallback: false);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_04_prophunt_guesswho_meadhall.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
-
-            // Shot 5: Valheim TTT — Real Valheim Village + Custom 3D Blood-Oath Runestone & Twin Iron Torch Braziers at Golden Dusk
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.72f, 0.16f);
-            RunCommand("ttt_config set PrepSeconds 2");
-            StartModLeg("TTT", "ClassicTtt", "OpenWorldRealVillage", 6);
-            yield return WaitForClearScreenAndSettle(4.0f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            bool framedShrine = TryFrameTttBloodOathShrine(out Vector3 shrineCenter, out float shrineCameraYaw);
-            yield return new WaitForSecondsRealtime(0.45f);
-            CinemaCameraRig.SuppressAllHuds = false;
-            if (framedShrine)
+            // Shot 1: Custom 3D Carved Gather Totem & Hanging Gjallarhorn + Native Wood Escape Card
+            if (ShouldCaptureScreenshotShot(1, "hub") || ShouldCaptureScreenshotShot(2, "hub"))
             {
-                SetClearOrbitShot(
-                    shrineCenter,
-                    5.2f,
-                    2.25f,
-                    shrineCameraYaw,
-                    50f,
-                    1.35f,
-                    allowHighFallback: false,
-                    orbitTargetGetter: () => shrineCenter);
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.45f, 0.12f);
+                AutoWorldBootstrapper.PrepareHeroActor(Player.m_localPlayer);
+                HideJotunnDebugInfoPanel();
+                HideTutorialRavens();
+                RunCommand("party totem");
+                yield return new WaitForSecondsRealtime(0.75f);
+                SetClearOrbitShot(GetLocalPlayerCenter(), 4.35f, 1.85f, GetLocalPlayerYaw() + 148f, 46f, 1.45f);
+                yield return new WaitForSecondsRealtime(0.8f);
+
+                if (ShouldCaptureScreenshotShot(1, "hub"))
+                {
+                    requested++;
+                    try { Menu.instance?.Show(); } catch { }
+                    yield return new WaitForSecondsRealtime(0.65f);
+                    yield return CapturePngWithFallbackCoroutine("ingame_01_escape_menu_launcher.png", preferCompositeUi: true, onSuccess: () => captured++);
+                    try { Menu.instance?.Hide(); } catch { }
+                    yield return new WaitForSecondsRealtime(0.35f);
+                }
+
+                // Shot 2: Custom 9-Slice Dark-Timber & Riveted-Iron [F2] Party Night Hub + 4 3D Relief Medallions
+                if (ShouldCaptureScreenshotShot(2, "hub"))
+                {
+                    requested++;
+                    TrySetPartyHubModalOpen(true);
+                    yield return new WaitForSecondsRealtime(0.75f);
+                    yield return CapturePngWithFallbackCoroutine("ingame_02_party_hub_modal.png", preferCompositeUi: true, onSuccess: () => captured++);
+                    TrySetPartyHubModalOpen(false);
+                    yield return new WaitForSecondsRealtime(0.35f);
+                }
+
+                CinemaCameraRig.Release();
             }
-            else
+
+            // Shot 3: Prop Hunt — Living Sunlit Open-World Meadows
+            if (ShouldCaptureScreenshotShot(3, "prophunt"))
             {
-                SetClearOrbitShot(GetLocalPlayerCenter(), 9.5f, 5.8f, GetLocalPlayerYaw() + 35f, 52f, 1.4f);
+                requested++;
+                SetMood("Clear", 0.45f, 0.12f);
+                RunCommand("ph bots 2");
+                RunCommand("ph hiderbots 3");
+                RunCommand("ph practice hider OpenWorldMeadows");
+                yield return WaitForClearScreenAndSettle(3.6f, 20.0f);
+                Vector3 phPos = GetLocalPlayerPos();
+                Vector3 rockPos = ResolveGroundNear(phPos + GetLocalPlayerForward() * 2.3f);
+                SpawnStagePrefab("Rock_4", rockPos, Quaternion.identity);
+                TryPropHuntMorphIntoProp("Rock_4");
+                CinemaCameraRig.SuppressAllHuds = false;
+                SetClearOrbitShot(GetLocalPlayerCenter(), 6.2f, 2.6f, GetLocalPlayerYaw() + 32f, 48f, 0.9f);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_03_prophunt_openworld_meadows.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+                CleanupStageObjects();
             }
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_05_ttt_real_village_fog.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+
+            // Shot 4: Prop Hunt — GuessWho inside Enclosed 2-Story VikingGreatHall
+            if (ShouldCaptureScreenshotShot(4, "prophunt"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.46f, 0.10f);
+                RunCommand("ph mode guesswho");
+                RunCommand("ph bots 3");
+                RunCommand("ph hiderbots 4");
+                RunCommand("ph start VikingGreatHall");
+                yield return WaitForClearScreenAndSettle(4.8f, 22.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                TryPositionPlayerInGreatHallGrandNave();
+                yield return new WaitForSecondsRealtime(0.45f);
+                CinemaCameraRig.SuppressAllHuds = false;
+                SetClearOrbitShot(GetLocalPlayerCenter(), 5.4f, 2.35f, -90f, 60f, 1.85f, allowHighFallback: false);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_04_prophunt_guesswho_meadhall.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
+
+            // Shot 5: Valheim TTT — Open Village Clearing Blood-Oath Runestone & Slim Iron Pole Torches at Golden Dusk
+            if (ShouldCaptureScreenshotShot(5, "ttt"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.74f, 0.14f);
+                RunCommand("ttt_config set PrepSeconds 2");
+                StartModLeg("TTT", "ClassicTtt", "OpenWorldRealVillage", 6);
+                yield return WaitForClearScreenAndSettle(4.0f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                bool framedShrine = TryFrameTttBloodOathShrine(out Vector3 shrineCenter, out float shrineCameraYaw);
+                yield return new WaitForSecondsRealtime(0.35f);
+                CinemaCameraRig.SuppressAllHuds = false;
+                if (framedShrine)
+                {
+                    // Re-pose actors right before capture so zero wandering bots walk across the front lens.
+                    TryPoseTttActorsAroundShrine(shrineCenter, shrineCameraYaw);
+                    SetClearOrbitShot(
+                        shrineCenter,
+                        4.95f,
+                        1.72f,
+                        shrineCameraYaw,
+                        50f,
+                        1.35f,
+                        allowHighFallback: false,
+                        orbitTargetGetter: () => shrineCenter);
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    TryPoseTttActorsAroundShrine(shrineCenter, shrineCameraYaw);
+                    yield return new WaitForSecondsRealtime(0.15f);
+                }
+                else
+                {
+                    SetClearOrbitShot(GetLocalPlayerCenter(), 9.5f, 5.8f, GetLocalPlayerYaw() + 35f, 52f, 1.4f);
+                    yield return new WaitForSecondsRealtime(0.65f);
+                }
+
+                yield return CapturePngWithFallbackCoroutine("ingame_05_ttt_real_village_fog.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
             // Shot 6: Valheim TTT — Torchlit FjordKeep Sabotage Fixtures + Wood Role Crest
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.48f, 0.14f);
-            RunCommand("ttt_config set PrepSeconds 2");
-            StartModLeg("TTT", "ClassicTtt", "FjordKeep", 6);
-            yield return WaitForClearScreenAndSettle(3.5f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            RunCommand("ttt_forcerole Traitor");
-            yield return new WaitForSecondsRealtime(0.8f);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 7.4f, 3.4f, GetLocalPlayerYaw() + 25f, 50f, 1.35f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_06_ttt_fjord_keep_grounded.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            if (ShouldCaptureScreenshotShot(6, "ttt"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.48f, 0.14f);
+                RunCommand("ttt_config set PrepSeconds 2");
+                StartModLeg("TTT", "ClassicTtt", "FjordKeep", 6);
+                yield return WaitForClearScreenAndSettle(3.5f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                RunCommand("ttt_forcerole Traitor");
+                yield return new WaitForSecondsRealtime(0.8f);
+                CinemaCameraRig.SuppressAllHuds = false;
+                SetClearOrbitShot(GetLocalPlayerCenter(), 7.4f, 3.4f, GetLocalPlayerYaw() + 25f, 50f, 1.35f);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_06_ttt_fjord_keep_grounded.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
-            // Shot 7: Valheim Flood — Custom 3D Dragon-Prow Viking Log-Raft + Billowing Red-and-White Sail on Deep Fjord Water
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.44f, 0.18f);
-            StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
-            yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            TryInvokeFloodShipwrightRequest("corewood_barge");
-            yield return new WaitForSecondsRealtime(1.0f);
-            RunCommand("flood skip");
-            yield return new WaitForSecondsRealtime(4.0f);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 10.2f, 4.1f, GetLocalPlayerYaw() + 42f, 50f, 1.65f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_07_flood_coastal_raft_build.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            // Shot 7: Valheim Flood — Blender-Sculpted Dragon-Prow Viking Log-Raft + Wide Red-and-White Sail on Deep Fjord Water
+            if (ShouldCaptureScreenshotShot(7, "flood"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.42f, 0.16f);
+                StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
+                yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                TryInvokeFloodShipwrightRequest("corewood_barge");
+                yield return new WaitForSecondsRealtime(1.0f);
+                RunCommand("flood skip");
+                yield return new WaitForSecondsRealtime(4.2f);
+                HideTutorialRavens();
+                CinemaCameraRig.SuppressAllHuds = false;
+                Vector3 shipCenter = GetLocalShipOrPlayerCenter();
+                float shipYaw = GetLocalShipOrPlayerYaw();
+                SetClearOrbitShot(
+                    shipCenter,
+                    8.4f,
+                    3.05f,
+                    shipYaw + 46f,
+                    48f,
+                    1.55f,
+                    allowHighFallback: false,
+                    orbitTargetGetter: GetLocalShipOrPlayerCenter);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_07_flood_coastal_raft_build.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
-            // Shot 8: Valheim Flood — Shipwright Upgraded War Longship + Gunwale Shields + Custom 3D Deck Ballista & Runic Ward Pylon
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.46f, 0.22f);
-            StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
-            yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            TryGrantLocalFloodGold(1500);
-            yield return new WaitForSecondsRealtime(0.35f);
-            TryInvokeFloodShipwrightRequest("shipwright_hull:longship");
-            yield return new WaitForSecondsRealtime(1.1f);
-            TryInvokeFloodShipwrightRequest("shipwright_mount:turret");
-            yield return new WaitForSecondsRealtime(0.65f);
-            TryInvokeFloodShipwrightRequest("shipwright_mount:ward");
-            yield return new WaitForSecondsRealtime(0.95f);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 13.8f, 5.4f, GetLocalPlayerYaw() + 118f, 52f, 1.55f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_08_flood_coastal_combat.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            // Shot 8: Valheim Flood — War Longship + 12 Exterior Painted Gunwale Shields + Foredeck Ballista + Clean Translucent Ward Dome
+            if (ShouldCaptureScreenshotShot(8, "flood"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.45f, 0.18f);
+                StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
+                yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                TryGrantLocalFloodGold(1500);
+                yield return new WaitForSecondsRealtime(0.35f);
+                TryInvokeFloodShipwrightRequest("shipwright_hull:longship");
+                yield return new WaitForSecondsRealtime(1.1f);
+                TryInvokeFloodShipwrightRequest("shipwright_mount:turret");
+                yield return new WaitForSecondsRealtime(0.65f);
+                TryInvokeFloodShipwrightRequest("shipwright_mount:ward");
+                yield return new WaitForSecondsRealtime(3.2f); // Let transient purchase toast fade cleanly
+                HideTutorialRavens();
+                CinemaCameraRig.SuppressAllHuds = false;
+                Vector3 shipCenter = GetLocalShipOrPlayerCenter();
+                float shipYaw = GetLocalShipOrPlayerYaw();
+                SetClearOrbitShot(
+                    shipCenter,
+                    12.2f,
+                    3.85f,
+                    shipYaw + 112f,
+                    48f,
+                    1.35f,
+                    allowHighFallback: false,
+                    orbitTargetGetter: GetLocalShipOrPlayerCenter);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_08_flood_coastal_combat.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
-            // Shot 9: Valheim Flood — 100% Upright Ashlands Drakkar Armada on Real Ocean Waves + Minimal Diegetic HUD
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.50f, 0.38f);
-            StartModLeg("Flood", "RagnarokArmada", "Drakkar", 3);
-            yield return WaitForClearScreenAndSettle(4.4f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 19.0f, 7.6f, GetLocalPlayerYaw() + 115f, 50f, 2.0f);
-            yield return new WaitForSecondsRealtime(0.75f);
-            yield return CapturePngWithFallbackCoroutine("ingame_09_flood_drakkar_armada.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            // Shot 9: Valheim Flood — 100% Upright Ashlands Drakkar Armada on Real Ocean Waves
+            if (ShouldCaptureScreenshotShot(9, "flood"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.50f, 0.38f);
+                StartModLeg("Flood", "RagnarokArmada", "Drakkar", 3);
+                yield return WaitForClearScreenAndSettle(4.4f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                CinemaCameraRig.SuppressAllHuds = false;
+                SetClearOrbitShot(GetLocalShipOrPlayerCenter(), 19.0f, 7.6f, GetLocalShipOrPlayerYaw() + 115f, 50f, 2.0f, orbitTargetGetter: GetLocalShipOrPlayerCenter);
+                yield return new WaitForSecondsRealtime(0.75f);
+                yield return CapturePngWithFallbackCoroutine("ingame_09_flood_drakkar_armada.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
-            // Shot 10: Valheim Deathrun — Cliff-Framed Coastal Viaduct (BifrostRun) with Real Levers & Minimal Gold HUD
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.42f, 0.16f);
-            RunCommand("dr practice loki BifrostRun");
-            yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 10.5f, 4.4f, GetLocalPlayerYaw() + 30f, 52f, 1.2f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_10_deathrun_coastal_viaduct.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            // Shot 10: Valheim Deathrun — Cliff-Framed Coastal Stone-and-Timber Viaduct (BifrostRun) with Blender Loki Lever Pedestal
+            if (ShouldCaptureScreenshotShot(10, "deathrun"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Clear", 0.42f, 0.16f);
+                RunCommand("dr practice loki BifrostRun");
+                yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                CinemaCameraRig.SuppressAllHuds = false;
+                Vector3 lokiFocus = TryResolveDeathrunLokiPedestalFocus(out float bridgeYaw);
+                SetClearOrbitShot(
+                    lokiFocus,
+                    5.8f,
+                    2.65f,
+                    bridgeYaw,
+                    52f,
+                    1.15f,
+                    allowHighFallback: false,
+                    orbitTargetGetter: () => lokiFocus);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_10_deathrun_coastal_viaduct.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
-            // Shot 11: Valheim Deathrun — Natural Arctic Glacier Ice-Floe Spleef Ringed by Deep North Icebergs
-            yield return StopAllAndSettle(1.0f);
-            SetMood("Snow", 0.48f, 0.28f);
-            StartModLeg("Deathrun", "RunicSpleef", "DeepNorthShatterRink", 5);
-            yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 14.5f, 7.6f, 35f, 52f, 0.8f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_11_deathrun_runic_spleef.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            // Shot 11: Valheim Deathrun — Organic Voronoi Sea-Ice Floe Archipelago + Stone-Plinth Frost-Obelisks
+            if (ShouldCaptureScreenshotShot(11, "deathrun"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                SetMood("Snow", 0.46f, 0.22f);
+                StartModLeg("Deathrun", "RunicSpleef", "DeepNorthShatterRink", 5);
+                yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                CinemaCameraRig.SuppressAllHuds = false;
+                Vector3 spleefCenter = TryResolveDeathrunCourseOriginOrPlayer();
+                SetClearOrbitShot(
+                    spleefCenter,
+                    18.5f,
+                    7.8f,
+                    42f,
+                    52f,
+                    0.95f,
+                    allowHighFallback: false,
+                    orbitTargetGetter: () => spleefCenter);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_11_deathrun_runic_spleef.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
-            // Shot 12: Valheim Deathrun — Nighttime Meadhall Draugr Siege under Glowing Blue Hearth Dome (Zero Magenta Cubes!)
-            yield return StopAllAndSettle(1.0f);
-            StartModLeg("Deathrun", "DraugrSiege", "MeadhallHoldout", 4);
-            yield return WaitForClearScreenAndSettle(4.2f, 20.0f);
-            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 14.5f, 6.6f, -35f, 50f, 1.4f);
-            yield return new WaitForSecondsRealtime(0.65f);
-            yield return CapturePngWithFallbackCoroutine("ingame_12_deathrun_grounded_siege.png", preferCompositeUi: true, onSuccess: () => captured++);
-            CinemaCameraRig.Release();
+            // Shot 12: Valheim Deathrun — Nighttime Meadhall Draugr Siege under Glowing Blue Hearth Dome
+            if (ShouldCaptureScreenshotShot(12, "deathrun"))
+            {
+                requested++;
+                yield return StopAllAndSettle(1.0f);
+                StartModLeg("Deathrun", "DraugrSiege", "MeadhallHoldout", 4);
+                yield return WaitForClearScreenAndSettle(4.2f, 20.0f);
+                AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+                HideTutorialRavens();
+                CinemaCameraRig.SuppressAllHuds = false;
+                SetClearOrbitShot(GetLocalPlayerCenter(), 14.5f, 6.6f, -35f, 50f, 1.4f);
+                yield return new WaitForSecondsRealtime(0.65f);
+                yield return CapturePngWithFallbackCoroutine("ingame_12_deathrun_grounded_siege.png", preferCompositeUi: true, onSuccess: () => captured++);
+                CinemaCameraRig.Release();
+            }
 
             yield return StopAllAndSettle(1.0f);
-            LogInfo($"=== [Screenshots] Complete: {captured}/12 real in-game screenshots saved to '{AutoWorldBootstrapper.OutputDir}' ===");
+            LogInfo($"=== [Screenshots] Complete: {captured}/{requested} real in-game screenshots saved to '{AutoWorldBootstrapper.OutputDir}' ===");
             Application.Quit(0);
         }
 
@@ -856,18 +1088,9 @@ namespace ValheimTrailerDirector.Staging
                 if (front.sqrMagnitude < 0.001f) front = Vector3.forward;
                 front.Normalize();
 
-                Player local = Player.m_localPlayer;
-                if (local != null)
-                {
-                    Vector3 standPos = ResolveGroundNear(shrineCenter + front * 2.85f - right * 1.45f);
-                    local.transform.position = standPos;
-                    local.transform.rotation = Quaternion.LookRotation((shrineCenter - standPos).normalized, Vector3.up);
-                    if (local.m_body != null) local.m_body.position = standPos;
-                    Physics.SyncTransforms();
-                }
-
-                Vector3 camDir = (front * 0.90f + right * 0.42f).normalized;
+                Vector3 camDir = (front * 0.96f + right * 0.24f).normalized;
                 cameraYaw = Mathf.Atan2(camDir.x, camDir.z) * Mathf.Rad2Deg;
+                TryPoseTttActorsAroundShrine(shrineCenter, cameraYaw);
                 LogInfo($"[Screenshots] Framed TTT Blood-Oath Shrine at {shrineCenter} (camYaw={cameraYaw:F1}).");
                 return true;
             }
@@ -876,6 +1099,125 @@ namespace ValheimTrailerDirector.Staging
                 LogWarning($"[Screenshots] TryFrameTttBloodOathShrine warning: {ex.Message}");
                 return false;
             }
+        }
+
+        private static void TryPoseTttActorsAroundShrine(Vector3 shrineCenter, float cameraYawDeg)
+        {
+            try
+            {
+                float rad = cameraYawDeg * Mathf.Deg2Rad;
+                Vector3 camForward = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)).normalized; // From shrine toward camera
+                Vector3 camRight = new Vector3(camForward.z, 0f, -camForward.x);
+
+                // 4 respectful flanking positions outside the +-42 deg front camera corridor (matches mockup_v2_03!)
+                Vector3[] slots =
+                {
+                    shrineCenter - camRight * 3.25f + camForward * 1.15f, // Left foreground flank
+                    shrineCenter + camRight * 3.35f + camForward * 1.10f, // Right foreground flank
+                    shrineCenter - camRight * 2.75f - camForward * 1.85f, // Back-left flank
+                    shrineCenter + camRight * 2.85f - camForward * 1.85f  // Back-right flank
+                };
+
+                Player local = Player.m_localPlayer;
+                if (local != null)
+                {
+                    Vector3 pPos = ResolveGroundNear(slots[0]);
+                    local.transform.position = pPos;
+                    local.transform.rotation = Quaternion.LookRotation((shrineCenter - pPos).normalized, Vector3.up);
+                    if (local.m_body != null) local.m_body.position = pPos;
+                }
+
+                // Pose TTT bot avatars cleanly onto the remaining flanking slots, pushing extras out of frame.
+                MonoBehaviour[] all = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+                int slotIdx = 1;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] == null || all[i].gameObject == null) continue;
+                    string tn = all[i].GetType().Name;
+                    if (tn.IndexOf("BotVisual", StringComparison.OrdinalIgnoreCase) < 0 &&
+                        tn.IndexOf("TttBot", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        continue;
+                    }
+
+                    Transform tf = all[i].transform;
+                    Vector3 dest = slotIdx < slots.Length
+                        ? ResolveGroundNear(slots[slotIdx++])
+                        : ResolveGroundNear(shrineCenter + camForward * 9.5f + camRight * ((slotIdx++ - 3) * 2.5f));
+                    tf.position = dest;
+                    Vector3 look = shrineCenter - dest;
+                    look.y = 0f;
+                    if (look.sqrMagnitude > 0.01f)
+                    {
+                        tf.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+                    }
+                }
+
+                Physics.SyncTransforms();
+            }
+            catch { }
+        }
+
+        private static Vector3 TryResolveDeathrunCourseOriginOrPlayer()
+        {
+            try
+            {
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type cm = assemblies[i].GetType("ValheimDeathrun.Arena.DeathrunCourseManager", false);
+                    if (cm == null) continue;
+                    PropertyInfo pOrigin = cm.GetProperty("CourseOrigin", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (pOrigin?.GetValue(null) is Vector3 v && v.sqrMagnitude > 1f)
+                    {
+                        return new Vector3(v.x, v.y + 24.0f, v.z);
+                    }
+                }
+            }
+            catch { }
+
+            return GetLocalPlayerCenter();
+        }
+
+        private static Vector3 TryResolveDeathrunLokiPedestalFocus(out float bridgeYaw)
+        {
+            Vector3 playerPos = GetLocalPlayerCenter();
+            bridgeYaw = GetLocalPlayerYaw() + 168f;
+            try
+            {
+                // Find the closest active Deathrun_LokiPedestal or keep player + bridge center in frame
+                Transform[] transforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
+                Transform best = null;
+                float bestDist = 35f;
+                for (int i = 0; i < transforms.Length; i++)
+                {
+                    if (transforms[i] == null) continue;
+                    if (transforms[i].name.IndexOf("LokiPedestal", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        float d = Vector3.Distance(transforms[i].position, playerPos);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            best = transforms[i];
+                        }
+                    }
+                }
+
+                if (best != null)
+                {
+                    Vector3 focus = Vector3.Lerp(playerPos, best.position, 0.55f);
+                    Vector3 toBridge = (best.position - playerPos);
+                    toBridge.y = 0f;
+                    if (toBridge.sqrMagnitude > 0.05f)
+                    {
+                        bridgeYaw = Mathf.Atan2(-toBridge.x, -toBridge.z) * Mathf.Rad2Deg - 28f;
+                    }
+                    return focus;
+                }
+            }
+            catch { }
+
+            return playerPos;
         }
 
         private static void TryGrantLocalFloodGold(int amount)

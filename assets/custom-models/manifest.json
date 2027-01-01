@@ -37,28 +37,29 @@
       }
     },
     "flood_dragon_prow": {
-      "unique_vertices": 714,
-      "unique_uvs": 139,
-      "unique_normals": 691,
-      "triangles": 1300,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 544,
+      "unique_uvs": 1183,
+      "unique_normals": 704,
+      "triangles": 988,
       "bounds_min": [
-        -0.2778,
+        -0.2632,
         -0.15,
-        -0.571
+        -0.52
       ],
       "bounds_max": [
-        0.2778,
-        2.0089,
-        0.77
+        0.2632,
+        2.3078,
+        0.8843
       ],
       "dimensions_m": [
-        0.5556,
-        2.1589,
-        1.341
+        0.5263,
+        2.4578,
+        1.4043
       ],
-      "signed_volume_m3": 0.34598,
+      "signed_volume_m3": 0.37237,
       "inverted_faces": 0,
-      "emissive_texels": 2969,
+      "emissive_texels": 963,
       "files": {
         "obj": "assets/custom-models/flood_dragon_prow/flood_dragon_prow.obj",
         "albedo": "assets/custom-models/flood_dragon_prow/flood_dragon_prow_albedo.png",
@@ -68,28 +69,29 @@
       }
     },
     "ttt_blood_oath_stone": {
-      "unique_vertices": 451,
-      "unique_uvs": 119,
-      "unique_normals": 497,
-      "triangles": 806,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 454,
+      "unique_uvs": 864,
+      "unique_normals": 516,
+      "triangles": 840,
       "bounds_min": [
-        -0.78,
+        -0.975,
         -0.35,
-        -0.56
+        -0.975
       ],
       "bounds_max": [
-        0.78,
-        2.6,
-        0.7145
+        0.975,
+        2.7208,
+        0.975
       ],
       "dimensions_m": [
-        1.56,
-        2.95,
-        1.2745
+        1.95,
+        3.0708,
+        1.95
       ],
-      "signed_volume_m3": 1.70121,
+      "signed_volume_m3": 3.55685,
       "inverted_faces": 0,
-      "emissive_texels": 6814,
+      "emissive_texels": 1615,
       "files": {
         "obj": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone.obj",
         "albedo": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_albedo.png",
@@ -99,28 +101,29 @@
       }
     },
     "deathrun_loki_pedestal": {
-      "unique_vertices": 630,
-      "unique_uvs": 139,
-      "unique_normals": 375,
-      "triangles": 1108,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 496,
+      "unique_uvs": 1220,
+      "unique_normals": 272,
+      "triangles": 868,
       "bounds_min": [
-        -0.45,
+        -0.4435,
         -0.25,
-        -0.45
+        -0.4435
       ],
       "bounds_max": [
-        0.7576,
-        1.1956,
-        0.45
+        0.8005,
+        1.242,
+        0.4435
       ],
       "dimensions_m": [
-        1.2076,
-        1.4456,
-        0.9
+        1.244,
+        1.492,
+        0.8869
       ],
-      "signed_volume_m3": 0.72564,
+      "signed_volume_m3": 0.50624,
       "inverted_faces": 0,
-      "emissive_texels": 6506,
+      "emissive_texels": 540,
       "files": {
         "obj": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal.obj",
         "albedo": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal_albedo.png",
@@ -130,10 +133,11 @@
       }
     },
     "deathrun_frost_obelisk": {
-      "unique_vertices": 374,
-      "unique_uvs": 60,
-      "unique_normals": 138,
-      "triangles": 624,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 313,
+      "unique_uvs": 816,
+      "unique_normals": 72,
+      "triangles": 510,
       "bounds_min": [
         -0.44,
         -0.2,
@@ -141,17 +145,17 @@
       ],
       "bounds_max": [
         0.44,
-        2.25,
+        2.45,
         0.44
       ],
       "dimensions_m": [
         0.88,
-        2.45,
+        2.65,
         0.88
       ],
-      "signed_volume_m3": 0.66972,
+      "signed_volume_m3": 0.85739,
       "inverted_faces": 0,
-      "emissive_texels": 2391,
+      "emissive_texels": 2173,
       "files": {
         "obj": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk.obj",
         "albedo": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_albedo.png",
@@ -161,28 +165,29 @@
       }
     },
     "ttt_iron_torch_brazier": {
-      "unique_vertices": 385,
-      "unique_uvs": 104,
-      "unique_normals": 216,
-      "triangles": 676,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 402,
+      "unique_uvs": 873,
+      "unique_normals": 498,
+      "triangles": 744,
       "bounds_min": [
-        -0.3726,
+        -0.144,
         -0.25,
-        -0.41
+        -0.144
       ],
       "bounds_max": [
-        0.3726,
-        1.8018,
-        0.26
+        0.1436,
+        1.9512,
+        0.144
       ],
       "dimensions_m": [
-        0.7451,
-        2.0518,
-        0.67
+        0.2876,
+        2.2012,
+        0.288
       ],
-      "signed_volume_m3": 0.02402,
+      "signed_volume_m3": 0.01228,
       "inverted_faces": 0,
-      "emissive_texels": 7655,
+      "emissive_texels": 5340,
       "files": {
         "obj": "assets/custom-models/ttt_iron_torch_brazier/ttt_iron_torch_brazier.obj",
         "albedo": "assets/custom-models/ttt_iron_torch_brazier/ttt_iron_torch_brazier_albedo.png",
@@ -254,28 +259,29 @@
       }
     },
     "flood_viking_barge_hull": {
-      "unique_vertices": 1150,
-      "unique_uvs": 164,
-      "unique_normals": 520,
-      "triangles": 2048,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 1134,
+      "unique_uvs": 2862,
+      "unique_normals": 825,
+      "triangles": 1872,
       "bounds_min": [
-        -2.201,
-        -0.3085,
-        -2.5159
+        -1.992,
+        -0.4558,
+        -3.0203
       ],
       "bounds_max": [
-        2.201,
-        2.36,
-        3.05
+        1.9892,
+        2.5573,
+        3.2419
       ],
       "dimensions_m": [
-        4.402,
-        2.6685,
-        5.5659
+        3.9812,
+        3.0132,
+        6.2623
       ],
-      "signed_volume_m3": 7.77033,
+      "signed_volume_m3": 8.40338,
       "inverted_faces": 0,
-      "emissive_texels": 1804,
+      "emissive_texels": 415,
       "files": {
         "obj": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull.obj",
         "albedo": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull_albedo.png",
@@ -285,26 +291,27 @@
       }
     },
     "flood_viking_square_sail": {
-      "unique_vertices": 390,
-      "unique_uvs": 110,
-      "unique_normals": 198,
-      "triangles": 752,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 388,
+      "unique_uvs": 786,
+      "unique_normals": 414,
+      "triangles": 744,
       "bounds_min": [
-        -1.92,
-        1.378,
-        -0.159
+        -2.22,
+        0.45,
+        -1.4947
       ],
       "bounds_max": [
-        1.92,
-        4.537,
-        0.656
+        2.22,
+        4.92,
+        1.5724
       ],
       "dimensions_m": [
-        3.84,
-        3.159,
-        0.815
+        4.44,
+        4.47,
+        3.0671
       ],
-      "signed_volume_m3": 0.4107,
+      "signed_volume_m3": 0.62825,
       "inverted_faces": 0,
       "emissive_texels": 0,
       "files": {
@@ -316,26 +323,27 @@
       }
     },
     "flood_deck_ballista": {
-      "unique_vertices": 552,
-      "unique_uvs": 146,
-      "unique_normals": 186,
-      "triangles": 948,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 648,
+      "unique_uvs": 1554,
+      "unique_normals": 324,
+      "triangles": 1156,
       "bounds_min": [
-        -0.83,
+        -0.8058,
         0.0,
-        -0.7833
+        -0.76
       ],
       "bounds_max": [
-        0.83,
-        1.1507,
-        0.9101
+        0.8058,
+        1.11,
+        0.94
       ],
       "dimensions_m": [
-        1.66,
-        1.1507,
-        1.6934
+        1.6117,
+        1.11,
+        1.7
       ],
-      "signed_volume_m3": 0.16717,
+      "signed_volume_m3": 0.20477,
       "inverted_faces": 0,
       "emissive_texels": 0,
       "files": {
@@ -471,26 +479,27 @@
       }
     },
     "deathrun_glacier_floe_tile": {
-      "unique_vertices": 172,
-      "unique_uvs": 58,
-      "unique_normals": 212,
-      "triangles": 312,
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 56,
+      "unique_uvs": 102,
+      "unique_normals": 101,
+      "triangles": 108,
       "bounds_min": [
-        -1.6856,
-        -0.5892,
-        -1.7349
+        -2.0976,
+        -0.7611,
+        -2.1231
       ],
       "bounds_max": [
-        1.7343,
+        2.585,
         0.04,
-        1.6886
+        2.0276
       ],
       "dimensions_m": [
-        3.4198,
-        0.6292,
-        3.4235
+        4.6826,
+        0.8011,
+        4.1507
       ],
-      "signed_volume_m3": 4.25972,
+      "signed_volume_m3": 7.8045,
       "inverted_faces": 0,
       "emissive_texels": 0,
       "files": {
@@ -561,6 +570,198 @@
         "normal": "assets/custom-models/deathrun_siege_aegis_pyre/deathrun_siege_aegis_pyre_normal.png",
         "emission": "assets/custom-models/deathrun_siege_aegis_pyre/deathrun_siege_aegis_pyre_emission.png",
         "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_siege_aegis_pyre.png"
+      }
+    },
+    "flood_barrel_pontoon_cluster": {
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 1042,
+      "unique_uvs": 1850,
+      "unique_normals": 315,
+      "triangles": 1760,
+      "bounds_min": [
+        -1.026,
+        -0.0351,
+        -0.96
+      ],
+      "bounds_max": [
+        1.0245,
+        0.82,
+        0.96
+      ],
+      "dimensions_m": [
+        2.0505,
+        0.8551,
+        1.92
+      ],
+      "signed_volume_m3": 2.14063,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/flood_barrel_pontoon_cluster/flood_barrel_pontoon_cluster.obj",
+        "albedo": "assets/custom-models/flood_barrel_pontoon_cluster/flood_barrel_pontoon_cluster_albedo.png",
+        "normal": "assets/custom-models/flood_barrel_pontoon_cluster/flood_barrel_pontoon_cluster_normal.png",
+        "emission": "assets/custom-models/flood_barrel_pontoon_cluster/flood_barrel_pontoon_cluster_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_barrel_pontoon_cluster.png"
+      }
+    },
+    "flood_painted_gunwale_shield": {
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 342,
+      "unique_uvs": 682,
+      "unique_normals": 292,
+      "triangles": 632,
+      "bounds_min": [
+        -0.063,
+        -0.4458,
+        -0.4458
+      ],
+      "bounds_max": [
+        0.132,
+        0.4458,
+        0.4454
+      ],
+      "dimensions_m": [
+        0.195,
+        0.8916,
+        0.8912
+      ],
+      "signed_volume_m3": 0.03549,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/flood_painted_gunwale_shield/flood_painted_gunwale_shield.obj",
+        "albedo": "assets/custom-models/flood_painted_gunwale_shield/flood_painted_gunwale_shield_albedo.png",
+        "normal": "assets/custom-models/flood_painted_gunwale_shield/flood_painted_gunwale_shield_normal.png",
+        "emission": "assets/custom-models/flood_painted_gunwale_shield/flood_painted_gunwale_shield_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_painted_gunwale_shield.png"
+      }
+    },
+    "deathrun_glacier_floe_02": {
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 44,
+      "unique_uvs": 90,
+      "unique_normals": 79,
+      "triangles": 84,
+      "bounds_min": [
+        -2.8825,
+        -0.7692,
+        -1.6386
+      ],
+      "bounds_max": [
+        2.3553,
+        0.04,
+        1.3292
+      ],
+      "dimensions_m": [
+        5.2378,
+        0.8092,
+        2.9678
+      ],
+      "signed_volume_m3": 7.59928,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/deathrun_glacier_floe_02/deathrun_glacier_floe_02.obj",
+        "albedo": "assets/custom-models/deathrun_glacier_floe_02/deathrun_glacier_floe_02_albedo.png",
+        "normal": "assets/custom-models/deathrun_glacier_floe_02/deathrun_glacier_floe_02_normal.png",
+        "emission": "assets/custom-models/deathrun_glacier_floe_02/deathrun_glacier_floe_02_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_glacier_floe_02.png"
+      }
+    },
+    "deathrun_glacier_floe_03": {
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 62,
+      "unique_uvs": 100,
+      "unique_normals": 102,
+      "triangles": 120,
+      "bounds_min": [
+        -2.1833,
+        -0.7684,
+        -2.0049
+      ],
+      "bounds_max": [
+        2.1663,
+        0.04,
+        2.2767
+      ],
+      "dimensions_m": [
+        4.3496,
+        0.8084,
+        4.2816
+      ],
+      "signed_volume_m3": 9.05007,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/deathrun_glacier_floe_03/deathrun_glacier_floe_03.obj",
+        "albedo": "assets/custom-models/deathrun_glacier_floe_03/deathrun_glacier_floe_03_albedo.png",
+        "normal": "assets/custom-models/deathrun_glacier_floe_03/deathrun_glacier_floe_03_normal.png",
+        "emission": "assets/custom-models/deathrun_glacier_floe_03/deathrun_glacier_floe_03_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_glacier_floe_03.png"
+      }
+    },
+    "deathrun_glacier_floe_04": {
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 50,
+      "unique_uvs": 92,
+      "unique_normals": 87,
+      "triangles": 96,
+      "bounds_min": [
+        -2.2688,
+        -0.761,
+        -1.6663
+      ],
+      "bounds_max": [
+        2.3964,
+        0.04,
+        1.893
+      ],
+      "dimensions_m": [
+        4.6652,
+        0.801,
+        3.5592
+      ],
+      "signed_volume_m3": 8.75736,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/deathrun_glacier_floe_04/deathrun_glacier_floe_04.obj",
+        "albedo": "assets/custom-models/deathrun_glacier_floe_04/deathrun_glacier_floe_04_albedo.png",
+        "normal": "assets/custom-models/deathrun_glacier_floe_04/deathrun_glacier_floe_04_normal.png",
+        "emission": "assets/custom-models/deathrun_glacier_floe_04/deathrun_glacier_floe_04_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_glacier_floe_04.png"
+      }
+    },
+    "deathrun_glacier_floe_05": {
+      "generator": "scripts/blender-craft-models.py",
+      "unique_vertices": 68,
+      "unique_uvs": 124,
+      "unique_normals": 113,
+      "triangles": 132,
+      "bounds_min": [
+        -2.0182,
+        -0.7693,
+        -2.245
+      ],
+      "bounds_max": [
+        2.2273,
+        0.04,
+        2.1732
+      ],
+      "dimensions_m": [
+        4.2455,
+        0.8093,
+        4.4182
+      ],
+      "signed_volume_m3": 8.98724,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/deathrun_glacier_floe_05/deathrun_glacier_floe_05.obj",
+        "albedo": "assets/custom-models/deathrun_glacier_floe_05/deathrun_glacier_floe_05_albedo.png",
+        "normal": "assets/custom-models/deathrun_glacier_floe_05/deathrun_glacier_floe_05_normal.png",
+        "emission": "assets/custom-models/deathrun_glacier_floe_05/deathrun_glacier_floe_05_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_glacier_floe_05.png"
       }
     }
   },

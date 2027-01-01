@@ -219,8 +219,14 @@ main() {
         ;;
       --screenshots)
         mode="screenshots"
-        filter_value="screenshots"
+        filter_value="${VALHEIM_TRAILER_FILTER:-all}"
         shift
+        ;;
+      --shots)
+        [[ $# -ge 2 ]] || die "--shots requires a comma-separated list of shot numbers/tags (e.g. '2,5,7,8,10,11')."
+        mode="screenshots"
+        filter_value="$2"
+        shift 2
         ;;
       --unstage)
         unstage_director
@@ -335,7 +341,7 @@ ENTEOF
     export VALHEIM_TRAILER_CODIRECT="0"
     export VALHEIM_TRAILER_VERIFY_GAMEMODES="0"
     export VALHEIM_TRAILER_SCREENSHOTS="1"
-    export VALHEIM_TRAILER_FILTER="screenshots"
+    export VALHEIM_TRAILER_FILTER="${filter_value:-all}"
   else
     export VALHEIM_TRAILER_AUTOSHOOT="1"
     export VALHEIM_TRAILER_CODIRECT="0"
@@ -373,7 +379,17 @@ ENTEOF
   fi
 
   cd "${PROFILE_DIR}"
-  "${cmd[@]}"
+  if [[ "${mode}" != "co-direct" ]]; then
+    (
+      sleep 2
+      osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Valheim") to true' >/dev/null 2>&1 || true
+      sleep 3
+      osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Valheim") to true' >/dev/null 2>&1 || true
+    ) &
+    caffeinate -u -t 240 "${cmd[@]}"
+  else
+    "${cmd[@]}"
+  fi
   local exit_code=$?
 
   log "Valheim exited with code ${exit_code}."
