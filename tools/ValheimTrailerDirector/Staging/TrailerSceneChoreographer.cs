@@ -353,30 +353,49 @@ namespace ValheimTrailerDirector.Staging
             CinemaCameraRig.Release();
             CleanupStageObjects();
 
-            // Shot 4: Prop Hunt — GuessWho inside Enclosed Indoor VikingGreatHall (grounded villagers, indoor hearth & pantry props)
+            // Shot 4: Prop Hunt — GuessWho inside Enclosed 2-Story VikingGreatHall (grand nave view: chandeliers, feast tables, barrel racks, cross-braced loft)
             yield return StopAllAndSettle(1.0f);
             SetMood("Clear", 0.46f, 0.10f);
             RunCommand("ph mode guesswho");
             RunCommand("ph bots 3");
             RunCommand("ph hiderbots 4");
             RunCommand("ph start VikingGreatHall");
-            yield return WaitForClearScreenAndSettle(4.6f, 22.0f);
+            yield return WaitForClearScreenAndSettle(4.8f, 22.0f);
             AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            TryPositionPlayerInGreatHallGrandNave();
+            yield return new WaitForSecondsRealtime(0.45f);
             CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 5.2f, 2.0f, GetLocalPlayerYaw() + 28f, 54f, 1.3f, allowHighFallback: false);
+            SetClearOrbitShot(GetLocalPlayerCenter(), 5.4f, 2.35f, -90f, 60f, 1.85f, allowHighFallback: false);
             yield return new WaitForSecondsRealtime(0.65f);
             yield return CapturePngWithFallbackCoroutine("ingame_04_prophunt_guesswho_meadhall.png", preferCompositeUi: true, onSuccess: () => captured++);
             CinemaCameraRig.Release();
 
-            // Shot 5: Valheim TTT — Real Valheim Village + Blood-Oath Runestone + Wood Role Crest (obstacle-cleared camera)
+            // Shot 5: Valheim TTT — Real Valheim Village + Custom 3D Blood-Oath Runestone & Twin Iron Torch Braziers at Golden Dusk
             yield return StopAllAndSettle(1.0f);
-            SetMood("Clear", 0.46f, 0.15f);
+            SetMood("Clear", 0.72f, 0.16f);
             RunCommand("ttt_config set PrepSeconds 2");
             StartModLeg("TTT", "ClassicTtt", "OpenWorldRealVillage", 6);
-            yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
+            yield return WaitForClearScreenAndSettle(4.0f, 20.0f);
             AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            bool framedShrine = TryFrameTttBloodOathShrine(out Vector3 shrineCenter, out float shrineCameraYaw);
+            yield return new WaitForSecondsRealtime(0.45f);
             CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 9.5f, 5.8f, GetLocalPlayerYaw() + 35f, 52f, 1.4f);
+            if (framedShrine)
+            {
+                SetClearOrbitShot(
+                    shrineCenter,
+                    5.2f,
+                    2.25f,
+                    shrineCameraYaw,
+                    50f,
+                    1.35f,
+                    allowHighFallback: false,
+                    orbitTargetGetter: () => shrineCenter);
+            }
+            else
+            {
+                SetClearOrbitShot(GetLocalPlayerCenter(), 9.5f, 5.8f, GetLocalPlayerYaw() + 35f, 52f, 1.4f);
+            }
             yield return new WaitForSecondsRealtime(0.65f);
             yield return CapturePngWithFallbackCoroutine("ingame_05_ttt_real_village_fog.png", preferCompositeUi: true, onSuccess: () => captured++);
             CinemaCameraRig.Release();
@@ -396,7 +415,7 @@ namespace ValheimTrailerDirector.Staging
             yield return CapturePngWithFallbackCoroutine("ingame_06_ttt_fjord_keep_grounded.png", preferCompositeUi: true, onSuccess: () => captured++);
             CinemaCameraRig.Release();
 
-            // Shot 7: Valheim Flood — Ship UX 3 Custom Hammer Log-Raft + Real Working Viking Sail & Rudder on Deep Fjord Water
+            // Shot 7: Valheim Flood — Custom 3D Dragon-Prow Viking Log-Raft + Billowing Red-and-White Sail on Deep Fjord Water
             yield return StopAllAndSettle(1.0f);
             SetMood("Clear", 0.44f, 0.18f);
             StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
@@ -405,29 +424,29 @@ namespace ValheimTrailerDirector.Staging
             TryInvokeFloodShipwrightRequest("corewood_barge");
             yield return new WaitForSecondsRealtime(1.0f);
             RunCommand("flood skip");
-            yield return new WaitForSecondsRealtime(3.2f);
+            yield return new WaitForSecondsRealtime(4.0f);
             CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 13.0f, 5.4f, GetLocalPlayerYaw() + 50f, 52f, 1.4f);
+            SetClearOrbitShot(GetLocalPlayerCenter(), 10.2f, 4.1f, GetLocalPlayerYaw() + 42f, 50f, 1.65f);
             yield return new WaitForSecondsRealtime(0.65f);
             yield return CapturePngWithFallbackCoroutine("ingame_07_flood_coastal_raft_build.png", preferCompositeUi: true, onSuccess: () => captured++);
             CinemaCameraRig.Release();
 
-            // Shot 8: Valheim Flood — Shipwright Upgraded Real Valheim Longship + Deck Ballista & Dvergr Ward Dome (clean cove water, zero scaffold)
+            // Shot 8: Valheim Flood — Shipwright Upgraded War Longship + Gunwale Shields + Custom 3D Deck Ballista & Runic Ward Pylon
             yield return StopAllAndSettle(1.0f);
             SetMood("Clear", 0.46f, 0.22f);
             StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
             yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
             AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
-            TryGrantLocalFloodGold(1200);
-            yield return new WaitForSecondsRealtime(0.25f);
+            TryGrantLocalFloodGold(1500);
+            yield return new WaitForSecondsRealtime(0.35f);
             TryInvokeFloodShipwrightRequest("shipwright_hull:longship");
             yield return new WaitForSecondsRealtime(1.1f);
             TryInvokeFloodShipwrightRequest("shipwright_mount:turret");
             yield return new WaitForSecondsRealtime(0.65f);
             TryInvokeFloodShipwrightRequest("shipwright_mount:ward");
-            yield return new WaitForSecondsRealtime(0.85f);
+            yield return new WaitForSecondsRealtime(0.95f);
             CinemaCameraRig.SuppressAllHuds = false;
-            SetClearOrbitShot(GetLocalPlayerCenter(), 14.5f, 6.2f, GetLocalPlayerYaw() + 68f, 52f, 1.5f);
+            SetClearOrbitShot(GetLocalPlayerCenter(), 13.8f, 5.4f, GetLocalPlayerYaw() + 118f, 52f, 1.55f);
             yield return new WaitForSecondsRealtime(0.65f);
             yield return CapturePngWithFallbackCoroutine("ingame_08_flood_coastal_combat.png", preferCompositeUi: true, onSuccess: () => captured++);
             CinemaCameraRig.Release();
@@ -658,7 +677,8 @@ namespace ValheimTrailerDirector.Staging
             float preferredYawDeg,
             float fov,
             float lookHeightOffset,
-            bool allowHighFallback = true)
+            bool allowHighFallback = true,
+            Func<Vector3> orbitTargetGetter = null)
         {
             Vector3 lookTarget = targetCenter + Vector3.up * lookHeightOffset;
             float[] yawOffsets = { 0f, 60f, -60f, 120f, -120f, 180f };
@@ -721,7 +741,7 @@ namespace ValheimTrailerDirector.Staging
             }
 
             CinemaCameraRig.SetOrbitShot(
-                GetLocalPlayerCenter,
+                orbitTargetGetter ?? GetLocalPlayerCenter,
                 chosenRadius,
                 chosenRadius,
                 chosenHeight,
@@ -757,46 +777,123 @@ namespace ValheimTrailerDirector.Staging
             catch { }
         }
 
-        private static void TryGrantLocalFloodGold(int amount)
+        private static void TryPositionPlayerInGreatHallGrandNave()
         {
             try
             {
                 Player local = Player.m_localPlayer;
                 if (local == null) return;
-                long peerId = ZNet.GetUID();
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type sam = assemblies[i].GetType("ValheimPropHunt.Arena.SkyArenaManager", false);
+                    if (sam == null) continue;
+                    PropertyInfo pOrigin = sam.GetProperty("ArenaOrigin", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    object val = pOrigin?.GetValue(null);
+                    if (val is Vector3 origin && origin.sqrMagnitude > 1f)
+                    {
+                        Vector3 target = new Vector3(origin.x - 8.2f, origin.y + 0.55f, origin.z);
+                        local.transform.position = target;
+                        local.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                        if (local.m_body != null) local.m_body.position = target;
+                        Physics.SyncTransforms();
+                        LogInfo($"[Screenshots] Positioned player in VikingGreatHall grand nave at {target} (origin={origin}).");
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] TryPositionPlayerInGreatHallGrandNave warning: {ex.Message}");
+            }
+        }
+
+        private static bool TryFrameTttBloodOathShrine(out Vector3 shrineCenter, out float cameraYaw)
+        {
+            shrineCenter = GetLocalPlayerCenter();
+            cameraYaw = GetLocalPlayerYaw() + 35f;
+            try
+            {
+                Vector3? foundPos = null;
+                Quaternion foundRot = Quaternion.identity;
+
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type sam = assemblies[i].GetType("ValheimTTT.Arena.SkyArenaManager", false);
+                    if (sam == null) continue;
+                    PropertyInfo pInst = sam.GetProperty("Instance", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    object inst = pInst?.GetValue(null);
+                    if (inst == null) break;
+                    PropertyInfo pPos = sam.GetProperty("PrimaryBloodOathShrinePos", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    PropertyInfo pRot = sam.GetProperty("PrimaryBloodOathShrineRot", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    object posVal = pPos?.GetValue(inst);
+                    if (posVal is Vector3 v && v.sqrMagnitude > 1f)
+                    {
+                        foundPos = v;
+                        if (pRot?.GetValue(inst) is Quaternion q) foundRot = q;
+                    }
+                    break;
+                }
+
+                if (!foundPos.HasValue) return false;
+                shrineCenter = foundPos.Value;
+
+                // Clear nearby vanilla Draugr/monsters so they never photobomb the village Blood-Oath Shrine.
+                MonsterAI[] monsters = UnityEngine.Object.FindObjectsByType<MonsterAI>(FindObjectsSortMode.None);
+                for (int m = 0; m < monsters.Length; m++)
+                {
+                    if (monsters[m] != null && monsters[m].gameObject != null &&
+                        Vector3.Distance(monsters[m].transform.position, shrineCenter) <= 40f)
+                    {
+                        monsters[m].gameObject.SetActive(false);
+                    }
+                }
+
+                Vector3 front = foundRot * Vector3.forward;
+                Vector3 right = foundRot * Vector3.right;
+                front.y = 0f;
+                if (front.sqrMagnitude < 0.001f) front = Vector3.forward;
+                front.Normalize();
+
+                Player local = Player.m_localPlayer;
+                if (local != null)
+                {
+                    Vector3 standPos = ResolveGroundNear(shrineCenter + front * 2.85f - right * 1.45f);
+                    local.transform.position = standPos;
+                    local.transform.rotation = Quaternion.LookRotation((shrineCenter - standPos).normalized, Vector3.up);
+                    if (local.m_body != null) local.m_body.position = standPos;
+                    Physics.SyncTransforms();
+                }
+
+                Vector3 camDir = (front * 0.90f + right * 0.42f).normalized;
+                cameraYaw = Mathf.Atan2(camDir.x, camDir.z) * Mathf.Rad2Deg;
+                LogInfo($"[Screenshots] Framed TTT Blood-Oath Shrine at {shrineCenter} (camYaw={cameraYaw:F1}).");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] TryFrameTttBloodOathShrine warning: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void TryGrantLocalFloodGold(int amount)
+        {
+            try
+            {
                 Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
                 for (int i = 0; i < assemblies.Length; i++)
                 {
                     Type st = assemblies[i].GetType("ValheimFlood.Match.FloodStateMachine", false);
                     if (st == null) continue;
-                    MethodInfo grant = st.GetMethod("GrantGoldServer", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                    if (grant != null)
+                    MethodInfo grantTest = st.GetMethod("GrantBonusGoldForTestingServer", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (grantTest != null)
                     {
-                        ParameterInfo[] ps = grant.GetParameters();
-                        if (ps.Length == 2)
-                        {
-                            grant.Invoke(null, new object[] { peerId, amount });
-                            return;
-                        }
+                        grantTest.Invoke(null, new object[] { amount });
+                        LogInfo($"[Screenshots] Granted +{amount}g via FloodStateMachine.GrantBonusGoldForTestingServer.");
+                        return;
                     }
-
-                    // Fallback: directly increment local peer's PersonalGold in FloodStateMachine's participant dictionary
-                    FieldInfo pf = st.GetField("_participants", BindingFlags.NonPublic | BindingFlags.Static);
-                    if (pf?.GetValue(null) is System.Collections.IDictionary dict)
-                    {
-                        foreach (System.Collections.DictionaryEntry entry in dict)
-                        {
-                            object rec = entry.Value;
-                            if (rec == null) continue;
-                            FieldInfo gf = rec.GetType().GetField("PersonalGold", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                            if (gf != null && gf.FieldType == typeof(int))
-                            {
-                                int cur = (int)gf.GetValue(rec);
-                                gf.SetValue(rec, cur + amount);
-                            }
-                        }
-                    }
-
                     return;
                 }
             }

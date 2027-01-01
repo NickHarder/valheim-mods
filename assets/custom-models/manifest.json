@@ -36,37 +36,6 @@
         "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_midgard_gather_totem.png"
       }
     },
-    "ttt_blood_oath_stone": {
-      "unique_vertices": 475,
-      "unique_uvs": 137,
-      "unique_normals": 569,
-      "triangles": 850,
-      "bounds_min": [
-        -0.7095,
-        -0.35,
-        -0.4512
-      ],
-      "bounds_max": [
-        0.7507,
-        2.6,
-        0.7345
-      ],
-      "dimensions_m": [
-        1.4601,
-        2.95,
-        1.1857
-      ],
-      "signed_volume_m3": 1.33705,
-      "inverted_faces": 0,
-      "emissive_texels": 6363,
-      "files": {
-        "obj": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone.obj",
-        "albedo": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_albedo.png",
-        "normal": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_normal.png",
-        "emission": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_emission.png",
-        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ttt_blood_oath_stone.png"
-      }
-    },
     "flood_dragon_prow": {
       "unique_vertices": 714,
       "unique_uvs": 139,
@@ -98,29 +67,60 @@
         "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_dragon_prow.png"
       }
     },
-    "deathrun_loki_pedestal": {
-      "unique_vertices": 460,
-      "unique_uvs": 123,
-      "unique_normals": 337,
-      "triangles": 804,
+    "ttt_blood_oath_stone": {
+      "unique_vertices": 451,
+      "unique_uvs": 119,
+      "unique_normals": 497,
+      "triangles": 806,
       "bounds_min": [
-        -0.44,
-        -0.25,
-        -0.44
+        -0.78,
+        -0.35,
+        -0.56
       ],
       "bounds_max": [
-        0.44,
-        1.114,
-        0.44
+        0.78,
+        2.6,
+        0.7145
       ],
       "dimensions_m": [
-        0.88,
-        1.364,
-        0.88
+        1.56,
+        2.95,
+        1.2745
       ],
-      "signed_volume_m3": 0.56909,
+      "signed_volume_m3": 1.70121,
       "inverted_faces": 0,
-      "emissive_texels": 4916,
+      "emissive_texels": 6814,
+      "files": {
+        "obj": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone.obj",
+        "albedo": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_albedo.png",
+        "normal": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_normal.png",
+        "emission": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ttt_blood_oath_stone.png"
+      }
+    },
+    "deathrun_loki_pedestal": {
+      "unique_vertices": 630,
+      "unique_uvs": 139,
+      "unique_normals": 375,
+      "triangles": 1108,
+      "bounds_min": [
+        -0.45,
+        -0.25,
+        -0.45
+      ],
+      "bounds_max": [
+        0.7576,
+        1.1956,
+        0.45
+      ],
+      "dimensions_m": [
+        1.2076,
+        1.4456,
+        0.9
+      ],
+      "signed_volume_m3": 0.72564,
+      "inverted_faces": 0,
+      "emissive_texels": 6506,
       "files": {
         "obj": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal.obj",
         "albedo": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal_albedo.png",
@@ -130,28 +130,28 @@
       }
     },
     "deathrun_frost_obelisk": {
-      "unique_vertices": 352,
-      "unique_uvs": 64,
-      "unique_normals": 218,
-      "triangles": 612,
+      "unique_vertices": 374,
+      "unique_uvs": 60,
+      "unique_normals": 138,
+      "triangles": 624,
       "bounds_min": [
-        -0.4005,
+        -0.44,
         -0.2,
-        -0.46
+        -0.44
       ],
       "bounds_max": [
-        0.3984,
-        2.05,
-        0.46
+        0.44,
+        2.25,
+        0.44
       ],
       "dimensions_m": [
-        0.7989,
-        2.25,
-        0.92
+        0.88,
+        2.45,
+        0.88
       ],
-      "signed_volume_m3": 0.48542,
+      "signed_volume_m3": 0.66972,
       "inverted_faces": 0,
-      "emissive_texels": 17076,
+      "emissive_texels": 2391,
       "files": {
         "obj": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk.obj",
         "albedo": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_albedo.png",
@@ -159,6 +159,443 @@
         "emission": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_emission.png",
         "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_frost_obelisk.png"
       }
+    },
+    "ttt_iron_torch_brazier": {
+      "unique_vertices": 385,
+      "unique_uvs": 104,
+      "unique_normals": 216,
+      "triangles": 676,
+      "bounds_min": [
+        -0.3726,
+        -0.25,
+        -0.41
+      ],
+      "bounds_max": [
+        0.3726,
+        1.8018,
+        0.26
+      ],
+      "dimensions_m": [
+        0.7451,
+        2.0518,
+        0.67
+      ],
+      "signed_volume_m3": 0.02402,
+      "inverted_faces": 0,
+      "emissive_texels": 7655,
+      "files": {
+        "obj": "assets/custom-models/ttt_iron_torch_brazier/ttt_iron_torch_brazier.obj",
+        "albedo": "assets/custom-models/ttt_iron_torch_brazier/ttt_iron_torch_brazier_albedo.png",
+        "normal": "assets/custom-models/ttt_iron_torch_brazier/ttt_iron_torch_brazier_normal.png",
+        "emission": "assets/custom-models/ttt_iron_torch_brazier/ttt_iron_torch_brazier_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ttt_iron_torch_brazier.png"
+      }
+    },
+    "ttt_traitor_rune_bomb": {
+      "unique_vertices": 340,
+      "unique_uvs": 112,
+      "unique_normals": 196,
+      "triangles": 596,
+      "bounds_min": [
+        -0.283,
+        0.0,
+        -0.2458
+      ],
+      "bounds_max": [
+        0.283,
+        0.424,
+        0.2458
+      ],
+      "dimensions_m": [
+        0.566,
+        0.424,
+        0.4915
+      ],
+      "signed_volume_m3": 0.05624,
+      "inverted_faces": 0,
+      "emissive_texels": 17367,
+      "files": {
+        "obj": "assets/custom-models/ttt_traitor_rune_bomb/ttt_traitor_rune_bomb.obj",
+        "albedo": "assets/custom-models/ttt_traitor_rune_bomb/ttt_traitor_rune_bomb_albedo.png",
+        "normal": "assets/custom-models/ttt_traitor_rune_bomb/ttt_traitor_rune_bomb_normal.png",
+        "emission": "assets/custom-models/ttt_traitor_rune_bomb/ttt_traitor_rune_bomb_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ttt_traitor_rune_bomb.png"
+      }
+    },
+    "ttt_detective_astrolabe": {
+      "unique_vertices": 516,
+      "unique_uvs": 152,
+      "unique_normals": 400,
+      "triangles": 976,
+      "bounds_min": [
+        -0.3236,
+        -0.15,
+        -0.354
+      ],
+      "bounds_max": [
+        0.3236,
+        1.1665,
+        0.2064
+      ],
+      "dimensions_m": [
+        0.6471,
+        1.3165,
+        0.5604
+      ],
+      "signed_volume_m3": 0.03454,
+      "inverted_faces": 0,
+      "emissive_texels": 19121,
+      "files": {
+        "obj": "assets/custom-models/ttt_detective_astrolabe/ttt_detective_astrolabe.obj",
+        "albedo": "assets/custom-models/ttt_detective_astrolabe/ttt_detective_astrolabe_albedo.png",
+        "normal": "assets/custom-models/ttt_detective_astrolabe/ttt_detective_astrolabe_normal.png",
+        "emission": "assets/custom-models/ttt_detective_astrolabe/ttt_detective_astrolabe_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ttt_detective_astrolabe.png"
+      }
+    },
+    "flood_viking_barge_hull": {
+      "unique_vertices": 1150,
+      "unique_uvs": 164,
+      "unique_normals": 520,
+      "triangles": 2048,
+      "bounds_min": [
+        -2.201,
+        -0.3085,
+        -2.5159
+      ],
+      "bounds_max": [
+        2.201,
+        2.36,
+        3.05
+      ],
+      "dimensions_m": [
+        4.402,
+        2.6685,
+        5.5659
+      ],
+      "signed_volume_m3": 7.77033,
+      "inverted_faces": 0,
+      "emissive_texels": 1804,
+      "files": {
+        "obj": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull.obj",
+        "albedo": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull_albedo.png",
+        "normal": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull_normal.png",
+        "emission": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_viking_barge_hull.png"
+      }
+    },
+    "flood_viking_square_sail": {
+      "unique_vertices": 390,
+      "unique_uvs": 110,
+      "unique_normals": 198,
+      "triangles": 752,
+      "bounds_min": [
+        -1.92,
+        1.378,
+        -0.159
+      ],
+      "bounds_max": [
+        1.92,
+        4.537,
+        0.656
+      ],
+      "dimensions_m": [
+        3.84,
+        3.159,
+        0.815
+      ],
+      "signed_volume_m3": 0.4107,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/flood_viking_square_sail/flood_viking_square_sail.obj",
+        "albedo": "assets/custom-models/flood_viking_square_sail/flood_viking_square_sail_albedo.png",
+        "normal": "assets/custom-models/flood_viking_square_sail/flood_viking_square_sail_normal.png",
+        "emission": "assets/custom-models/flood_viking_square_sail/flood_viking_square_sail_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_viking_square_sail.png"
+      }
+    },
+    "flood_deck_ballista": {
+      "unique_vertices": 552,
+      "unique_uvs": 146,
+      "unique_normals": 186,
+      "triangles": 948,
+      "bounds_min": [
+        -0.83,
+        0.0,
+        -0.7833
+      ],
+      "bounds_max": [
+        0.83,
+        1.1507,
+        0.9101
+      ],
+      "dimensions_m": [
+        1.66,
+        1.1507,
+        1.6934
+      ],
+      "signed_volume_m3": 0.16717,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/flood_deck_ballista/flood_deck_ballista.obj",
+        "albedo": "assets/custom-models/flood_deck_ballista/flood_deck_ballista_albedo.png",
+        "normal": "assets/custom-models/flood_deck_ballista/flood_deck_ballista_normal.png",
+        "emission": "assets/custom-models/flood_deck_ballista/flood_deck_ballista_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_deck_ballista.png"
+      }
+    },
+    "flood_runic_ward_pylon": {
+      "unique_vertices": 450,
+      "unique_uvs": 91,
+      "unique_normals": 488,
+      "triangles": 848,
+      "bounds_min": [
+        -0.3603,
+        0.0,
+        -0.3603
+      ],
+      "bounds_max": [
+        0.3603,
+        1.4846,
+        0.3603
+      ],
+      "dimensions_m": [
+        0.7206,
+        1.4846,
+        0.7206
+      ],
+      "signed_volume_m3": 0.24466,
+      "inverted_faces": 0,
+      "emissive_texels": 18263,
+      "files": {
+        "obj": "assets/custom-models/flood_runic_ward_pylon/flood_runic_ward_pylon.obj",
+        "albedo": "assets/custom-models/flood_runic_ward_pylon/flood_runic_ward_pylon_albedo.png",
+        "normal": "assets/custom-models/flood_runic_ward_pylon/flood_runic_ward_pylon_normal.png",
+        "emission": "assets/custom-models/flood_runic_ward_pylon/flood_runic_ward_pylon_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_flood_runic_ward_pylon.png"
+      }
+    },
+    "ph_iron_chandelier": {
+      "unique_vertices": 639,
+      "unique_uvs": 166,
+      "unique_normals": 192,
+      "triangles": 1096,
+      "bounds_min": [
+        -0.87,
+        -1.75,
+        -0.768
+      ],
+      "bounds_max": [
+        0.87,
+        0.0,
+        0.768
+      ],
+      "dimensions_m": [
+        1.74,
+        1.75,
+        1.536
+      ],
+      "signed_volume_m3": 0.11981,
+      "inverted_faces": 0,
+      "emissive_texels": 8065,
+      "files": {
+        "obj": "assets/custom-models/ph_iron_chandelier/ph_iron_chandelier.obj",
+        "albedo": "assets/custom-models/ph_iron_chandelier/ph_iron_chandelier_albedo.png",
+        "normal": "assets/custom-models/ph_iron_chandelier/ph_iron_chandelier_normal.png",
+        "emission": "assets/custom-models/ph_iron_chandelier/ph_iron_chandelier_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ph_iron_chandelier.png"
+      }
+    },
+    "ph_feast_table_set": {
+      "unique_vertices": 737,
+      "unique_uvs": 225,
+      "unique_normals": 392,
+      "triangles": 1304,
+      "bounds_min": [
+        -0.6325,
+        0.0,
+        -1.73
+      ],
+      "bounds_max": [
+        0.6325,
+        1.0561,
+        1.73
+      ],
+      "dimensions_m": [
+        1.265,
+        1.0561,
+        3.46
+      ],
+      "signed_volume_m3": 0.84503,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/ph_feast_table_set/ph_feast_table_set.obj",
+        "albedo": "assets/custom-models/ph_feast_table_set/ph_feast_table_set_albedo.png",
+        "normal": "assets/custom-models/ph_feast_table_set/ph_feast_table_set_normal.png",
+        "emission": "assets/custom-models/ph_feast_table_set/ph_feast_table_set_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ph_feast_table_set.png"
+      }
+    },
+    "ph_mead_barrel_rack": {
+      "unique_vertices": 642,
+      "unique_uvs": 69,
+      "unique_normals": 63,
+      "triangles": 1128,
+      "bounds_min": [
+        -0.775,
+        0.0,
+        -0.42
+      ],
+      "bounds_max": [
+        0.775,
+        1.6326,
+        0.493
+      ],
+      "dimensions_m": [
+        1.55,
+        1.6326,
+        0.913
+      ],
+      "signed_volume_m3": 0.89625,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/ph_mead_barrel_rack/ph_mead_barrel_rack.obj",
+        "albedo": "assets/custom-models/ph_mead_barrel_rack/ph_mead_barrel_rack_albedo.png",
+        "normal": "assets/custom-models/ph_mead_barrel_rack/ph_mead_barrel_rack_normal.png",
+        "emission": "assets/custom-models/ph_mead_barrel_rack/ph_mead_barrel_rack_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_ph_mead_barrel_rack.png"
+      }
+    },
+    "deathrun_glacier_floe_tile": {
+      "unique_vertices": 172,
+      "unique_uvs": 58,
+      "unique_normals": 212,
+      "triangles": 312,
+      "bounds_min": [
+        -1.6856,
+        -0.5892,
+        -1.7349
+      ],
+      "bounds_max": [
+        1.7343,
+        0.04,
+        1.6886
+      ],
+      "dimensions_m": [
+        3.4198,
+        0.6292,
+        3.4235
+      ],
+      "signed_volume_m3": 4.25972,
+      "inverted_faces": 0,
+      "emissive_texels": 0,
+      "files": {
+        "obj": "assets/custom-models/deathrun_glacier_floe_tile/deathrun_glacier_floe_tile.obj",
+        "albedo": "assets/custom-models/deathrun_glacier_floe_tile/deathrun_glacier_floe_tile_albedo.png",
+        "normal": "assets/custom-models/deathrun_glacier_floe_tile/deathrun_glacier_floe_tile_normal.png",
+        "emission": "assets/custom-models/deathrun_glacier_floe_tile/deathrun_glacier_floe_tile_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_glacier_floe_tile.png"
+      }
+    },
+    "deathrun_pendulum_axe_arch": {
+      "unique_vertices": 584,
+      "unique_uvs": 110,
+      "unique_normals": 192,
+      "triangles": 956,
+      "bounds_min": [
+        -2.3,
+        -0.25,
+        -0.42
+      ],
+      "bounds_max": [
+        2.3,
+        4.05,
+        0.42
+      ],
+      "dimensions_m": [
+        4.6,
+        4.3,
+        0.84
+      ],
+      "signed_volume_m3": 4.95939,
+      "inverted_faces": 0,
+      "emissive_texels": 1689,
+      "files": {
+        "obj": "assets/custom-models/deathrun_pendulum_axe_arch/deathrun_pendulum_axe_arch.obj",
+        "albedo": "assets/custom-models/deathrun_pendulum_axe_arch/deathrun_pendulum_axe_arch_albedo.png",
+        "normal": "assets/custom-models/deathrun_pendulum_axe_arch/deathrun_pendulum_axe_arch_normal.png",
+        "emission": "assets/custom-models/deathrun_pendulum_axe_arch/deathrun_pendulum_axe_arch_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_pendulum_axe_arch.png"
+      }
+    },
+    "deathrun_siege_aegis_pyre": {
+      "unique_vertices": 546,
+      "unique_uvs": 160,
+      "unique_normals": 388,
+      "triangles": 1004,
+      "bounds_min": [
+        -0.9495,
+        -0.25,
+        -0.9495
+      ],
+      "bounds_max": [
+        0.9495,
+        2.3,
+        0.9495
+      ],
+      "dimensions_m": [
+        1.899,
+        2.55,
+        1.899
+      ],
+      "signed_volume_m3": 2.81978,
+      "inverted_faces": 0,
+      "emissive_texels": 5277,
+      "files": {
+        "obj": "assets/custom-models/deathrun_siege_aegis_pyre/deathrun_siege_aegis_pyre.obj",
+        "albedo": "assets/custom-models/deathrun_siege_aegis_pyre/deathrun_siege_aegis_pyre_albedo.png",
+        "normal": "assets/custom-models/deathrun_siege_aegis_pyre/deathrun_siege_aegis_pyre_normal.png",
+        "emission": "assets/custom-models/deathrun_siege_aegis_pyre/deathrun_siege_aegis_pyre_emission.png",
+        "preview": "/Users/nharder/Desktop/Games/valheim-mods/assets/custom-models/previews/preview_deathrun_siege_aegis_pyre.png"
+      }
+    }
+  },
+  "ui_crests": {
+    "crest_prophunt": {
+      "id": "crest_prophunt",
+      "size": [
+        128,
+        128
+      ],
+      "file": "assets/custom-models/ui-crests/crest_prophunt.png"
+    },
+    "crest_ttt": {
+      "id": "crest_ttt",
+      "size": [
+        128,
+        128
+      ],
+      "file": "assets/custom-models/ui-crests/crest_ttt.png"
+    },
+    "crest_flood": {
+      "id": "crest_flood",
+      "size": [
+        128,
+        128
+      ],
+      "file": "assets/custom-models/ui-crests/crest_flood.png"
+    },
+    "crest_deathrun": {
+      "id": "crest_deathrun",
+      "size": [
+        128,
+        128
+      ],
+      "file": "assets/custom-models/ui-crests/crest_deathrun.png"
     }
   }
 }
