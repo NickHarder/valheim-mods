@@ -24,12 +24,23 @@ namespace ValheimTrailerDirector.Staging
 
         private static readonly string[] HeroGearPrefabs =
         {
+            "HelmetIron",
+            "ArmorIronChest",
+            "ArmorIronLegs",
+            "CapeLox",
+            "AxeIron",
+            "ShieldBanded"
+        };
+
+        private static readonly string[] LegacyGearToUnequip =
+        {
             "HelmetDrake",
             "ArmorWolfChest",
             "ArmorWolfLegs",
             "CapeWolf",
             "SwordSilver",
-            "ShieldSilver"
+            "ShieldSilver",
+            "Demister"
         };
 
         private static MonoBehaviour _host;
@@ -276,6 +287,20 @@ namespace ValheimTrailerDirector.Staging
                 return;
             }
 
+            // Unequip legacy bright-white Wolf/Demister pieces from older profile runs so iron + warm fur Lox cape always wins.
+            for (int u = 0; u < LegacyGearToUnequip.Length; u++)
+            {
+                try
+                {
+                    ItemDrop.ItemData oldItem = FindInventoryItem(inv, LegacyGearToUnequip[u], string.Empty);
+                    if (oldItem != null && player.IsItemEquiped(oldItem))
+                    {
+                        player.UnequipItem(oldItem, false);
+                    }
+                }
+                catch { }
+            }
+
             for (int i = 0; i < HeroGearPrefabs.Length; i++)
             {
                 string prefabName = HeroGearPrefabs[i];
@@ -297,6 +322,12 @@ namespace ValheimTrailerDirector.Staging
                     string sharedName = itemDrop.m_itemData.m_shared != null
                         ? itemDrop.m_itemData.m_shared.m_name
                         : string.Empty;
+
+                    // Pre-register material so Valheim never queues 'New item' unlock toasts over trailer/gallery shots!
+                    if (!string.IsNullOrEmpty(sharedName) && player.m_knownMaterial != null)
+                    {
+                        player.m_knownMaterial.Add(sharedName);
+                    }
 
                     ItemDrop.ItemData existing = FindInventoryItem(inv, prefabName, sharedName);
                     if (existing == null)
@@ -325,6 +356,20 @@ namespace ValheimTrailerDirector.Staging
                     LogWarning($"EquipHeroVikingGear('{prefabName}') failed: {ex.Message}");
                 }
             }
+        }
+
+        public static void HolsterHandItems(Player player)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            try
+            {
+                player.HideHandItems();
+            }
+            catch { }
         }
 
         private static ItemDrop.ItemData FindInventoryItem(Inventory inv, string prefabName, string sharedName)

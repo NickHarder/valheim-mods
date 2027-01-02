@@ -6,28 +6,31 @@
   "texture_size": 256,
   "models": {
     "midgard_gather_totem": {
-      "unique_vertices": 1107,
-      "unique_uvs": 158,
-      "unique_normals": 766,
-      "triangles": 2008,
+      "generator": "scripts/blender-craft-models.py",
+      "texture_size": 512,
+      "unique_vertices": 910,
+      "unique_uvs": 2145,
+      "unique_normals": 705,
+      "triangles": 1508,
       "bounds_min": [
-        -0.6633,
+        -0.6552,
         -0.35,
-        -0.2939
+        -0.273
       ],
       "bounds_max": [
-        0.6633,
-        3.1,
-        0.4885
+        0.6552,
+        2.9,
+        0.6261
       ],
       "dimensions_m": [
-        1.3266,
-        3.45,
-        0.7824
+        1.3104,
+        3.25,
+        0.8991
       ],
-      "signed_volume_m3": 1.00247,
+      "signed_volume_m3": 0.86884,
       "inverted_faces": 0,
-      "emissive_texels": 1353,
+      "degenerate_faces": 0,
+      "emissive_texels": 8870,
       "files": {
         "obj": "assets/custom-models/midgard_gather_totem/midgard_gather_totem.obj",
         "albedo": "assets/custom-models/midgard_gather_totem/midgard_gather_totem_albedo.png",
@@ -38,28 +41,30 @@
     },
     "flood_dragon_prow": {
       "generator": "scripts/blender-craft-models.py",
-      "unique_vertices": 544,
-      "unique_uvs": 1183,
-      "unique_normals": 704,
-      "triangles": 988,
+      "texture_size": 512,
+      "unique_vertices": 1062,
+      "unique_uvs": 2407,
+      "unique_normals": 1314,
+      "triangles": 1856,
       "bounds_min": [
-        -0.2632,
+        -0.4192,
         -0.15,
-        -0.52
+        -0.53
       ],
       "bounds_max": [
-        0.2632,
-        2.3078,
-        0.8843
+        0.4192,
+        2.4569,
+        1.0129
       ],
       "dimensions_m": [
-        0.5263,
-        2.4578,
-        1.4043
+        0.8384,
+        2.6069,
+        1.5429
       ],
-      "signed_volume_m3": 0.37237,
+      "signed_volume_m3": 0.61845,
       "inverted_faces": 0,
-      "emissive_texels": 963,
+      "degenerate_faces": 0,
+      "emissive_texels": 1204,
       "files": {
         "obj": "assets/custom-models/flood_dragon_prow/flood_dragon_prow.obj",
         "albedo": "assets/custom-models/flood_dragon_prow/flood_dragon_prow_albedo.png",
@@ -70,28 +75,30 @@
     },
     "ttt_blood_oath_stone": {
       "generator": "scripts/blender-craft-models.py",
-      "unique_vertices": 454,
-      "unique_uvs": 864,
-      "unique_normals": 516,
-      "triangles": 840,
+      "texture_size": 512,
+      "unique_vertices": 1198,
+      "unique_uvs": 2500,
+      "unique_normals": 1507,
+      "triangles": 2196,
       "bounds_min": [
-        -0.975,
-        -0.35,
-        -0.975
+        -0.9737,
+        -0.3624,
+        -0.9695
       ],
       "bounds_max": [
-        0.975,
-        2.7208,
-        0.975
+        0.9638,
+        2.7597,
+        0.961
       ],
       "dimensions_m": [
-        1.95,
-        3.0708,
-        1.95
+        1.9375,
+        3.1221,
+        1.9305
       ],
-      "signed_volume_m3": 3.55685,
+      "signed_volume_m3": 5.4005,
       "inverted_faces": 0,
-      "emissive_texels": 1615,
+      "degenerate_faces": 0,
+      "emissive_texels": 10175,
       "files": {
         "obj": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone.obj",
         "albedo": "assets/custom-models/ttt_blood_oath_stone/ttt_blood_oath_stone_albedo.png",
@@ -102,10 +109,11 @@
     },
     "deathrun_loki_pedestal": {
       "generator": "scripts/blender-craft-models.py",
-      "unique_vertices": 496,
-      "unique_uvs": 1220,
-      "unique_normals": 272,
-      "triangles": 868,
+      "texture_size": 512,
+      "unique_vertices": 616,
+      "unique_uvs": 1509,
+      "unique_normals": 457,
+      "triangles": 1080,
       "bounds_min": [
         -0.4435,
         -0.25,
@@ -113,17 +121,18 @@
       ],
       "bounds_max": [
         0.8005,
-        1.242,
+        1.244,
         0.4435
       ],
       "dimensions_m": [
         1.244,
-        1.492,
+        1.494,
         0.8869
       ],
-      "signed_volume_m3": 0.50624,
+      "signed_volume_m3": 0.50816,
       "inverted_faces": 0,
-      "emissive_texels": 540,
+      "degenerate_faces": 0,
+      "emissive_texels": 12338,
       "files": {
         "obj": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal.obj",
         "albedo": "assets/custom-models/deathrun_loki_pedestal/deathrun_loki_pedestal_albedo.png",
@@ -134,10 +143,11 @@
     },
     "deathrun_frost_obelisk": {
       "generator": "scripts/blender-craft-models.py",
-      "unique_vertices": 313,
-      "unique_uvs": 816,
-      "unique_normals": 72,
-      "triangles": 510,
+      "texture_size": 512,
+      "unique_vertices": 337,
+      "unique_uvs": 800,
+      "unique_normals": 132,
+      "triangles": 542,
       "bounds_min": [
         -0.44,
         -0.2,
@@ -153,9 +163,10 @@
         2.65,
         0.88
       ],
-      "signed_volume_m3": 0.85739,
+      "signed_volume_m3": 0.96068,
       "inverted_faces": 0,
-      "emissive_texels": 2173,
+      "degenerate_faces": 0,
+      "emissive_texels": 27892,
       "files": {
         "obj": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk.obj",
         "albedo": "assets/custom-models/deathrun_frost_obelisk/deathrun_frost_obelisk_albedo.png",
@@ -260,28 +271,30 @@
     },
     "flood_viking_barge_hull": {
       "generator": "scripts/blender-craft-models.py",
-      "unique_vertices": 1134,
-      "unique_uvs": 2862,
-      "unique_normals": 825,
-      "triangles": 1872,
+      "texture_size": 512,
+      "unique_vertices": 1438,
+      "unique_uvs": 3783,
+      "unique_normals": 1219,
+      "triangles": 2404,
       "bounds_min": [
-        -1.992,
-        -0.4558,
-        -3.0203
+        -1.9513,
+        -0.4666,
+        -3.0308
       ],
       "bounds_max": [
-        1.9892,
-        2.5573,
-        3.2419
+        2.0191,
+        2.692,
+        3.354
       ],
       "dimensions_m": [
-        3.9812,
-        3.0132,
-        6.2623
+        3.9703,
+        3.1586,
+        6.3848
       ],
-      "signed_volume_m3": 8.40338,
+      "signed_volume_m3": 8.82133,
       "inverted_faces": 0,
-      "emissive_texels": 415,
+      "degenerate_faces": 0,
+      "emissive_texels": 598,
       "files": {
         "obj": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull.obj",
         "albedo": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull_albedo.png",
@@ -292,27 +305,29 @@
     },
     "flood_viking_square_sail": {
       "generator": "scripts/blender-craft-models.py",
-      "unique_vertices": 388,
-      "unique_uvs": 786,
-      "unique_normals": 414,
-      "triangles": 744,
+      "texture_size": 512,
+      "unique_vertices": 698,
+      "unique_uvs": 1358,
+      "unique_normals": 646,
+      "triangles": 1324,
       "bounds_min": [
-        -2.22,
+        -2.07,
         0.45,
-        -1.4947
+        -1.4825
       ],
       "bounds_max": [
-        2.22,
-        4.92,
-        1.5724
+        2.07,
+        4.01,
+        1.4825
       ],
       "dimensions_m": [
-        4.44,
-        4.47,
-        3.0671
+        4.14,
+        3.56,
+        2.965
       ],
-      "signed_volume_m3": 0.62825,
+      "signed_volume_m3": 0.42937,
       "inverted_faces": 0,
+      "degenerate_faces": 0,
       "emissive_texels": 0,
       "files": {
         "obj": "assets/custom-models/flood_viking_square_sail/flood_viking_square_sail.obj",
@@ -480,9 +495,10 @@
     },
     "deathrun_glacier_floe_tile": {
       "generator": "scripts/blender-craft-models.py",
+      "texture_size": 512,
       "unique_vertices": 56,
       "unique_uvs": 102,
-      "unique_normals": 101,
+      "unique_normals": 109,
       "triangles": 108,
       "bounds_min": [
         -2.0976,
@@ -501,6 +517,7 @@
       ],
       "signed_volume_m3": 7.8045,
       "inverted_faces": 0,
+      "degenerate_faces": 0,
       "emissive_texels": 0,
       "files": {
         "obj": "assets/custom-models/deathrun_glacier_floe_tile/deathrun_glacier_floe_tile.obj",
@@ -638,9 +655,10 @@
     },
     "deathrun_glacier_floe_02": {
       "generator": "scripts/blender-craft-models.py",
+      "texture_size": 512,
       "unique_vertices": 44,
       "unique_uvs": 90,
-      "unique_normals": 79,
+      "unique_normals": 86,
       "triangles": 84,
       "bounds_min": [
         -2.8825,
@@ -659,6 +677,7 @@
       ],
       "signed_volume_m3": 7.59928,
       "inverted_faces": 0,
+      "degenerate_faces": 0,
       "emissive_texels": 0,
       "files": {
         "obj": "assets/custom-models/deathrun_glacier_floe_02/deathrun_glacier_floe_02.obj",
@@ -670,9 +689,10 @@
     },
     "deathrun_glacier_floe_03": {
       "generator": "scripts/blender-craft-models.py",
+      "texture_size": 512,
       "unique_vertices": 62,
       "unique_uvs": 100,
-      "unique_normals": 102,
+      "unique_normals": 113,
       "triangles": 120,
       "bounds_min": [
         -2.1833,
@@ -691,6 +711,7 @@
       ],
       "signed_volume_m3": 9.05007,
       "inverted_faces": 0,
+      "degenerate_faces": 0,
       "emissive_texels": 0,
       "files": {
         "obj": "assets/custom-models/deathrun_glacier_floe_03/deathrun_glacier_floe_03.obj",
@@ -702,9 +723,10 @@
     },
     "deathrun_glacier_floe_04": {
       "generator": "scripts/blender-craft-models.py",
+      "texture_size": 512,
       "unique_vertices": 50,
       "unique_uvs": 92,
-      "unique_normals": 87,
+      "unique_normals": 108,
       "triangles": 96,
       "bounds_min": [
         -2.2688,
@@ -723,6 +745,7 @@
       ],
       "signed_volume_m3": 8.75736,
       "inverted_faces": 0,
+      "degenerate_faces": 0,
       "emissive_texels": 0,
       "files": {
         "obj": "assets/custom-models/deathrun_glacier_floe_04/deathrun_glacier_floe_04.obj",
@@ -734,9 +757,10 @@
     },
     "deathrun_glacier_floe_05": {
       "generator": "scripts/blender-craft-models.py",
+      "texture_size": 512,
       "unique_vertices": 68,
       "unique_uvs": 124,
-      "unique_normals": 113,
+      "unique_normals": 127,
       "triangles": 132,
       "bounds_min": [
         -2.0182,
@@ -755,6 +779,7 @@
       ],
       "signed_volume_m3": 8.98724,
       "inverted_faces": 0,
+      "degenerate_faces": 0,
       "emissive_texels": 0,
       "files": {
         "obj": "assets/custom-models/deathrun_glacier_floe_05/deathrun_glacier_floe_05.obj",

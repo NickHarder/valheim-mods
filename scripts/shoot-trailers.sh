@@ -380,13 +380,14 @@ ENTEOF
 
   cd "${PROFILE_DIR}"
   if [[ "${mode}" != "co-direct" ]]; then
+    caffeinate -u -t 240 >/dev/null 2>&1 &
     (
       sleep 2
       osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Valheim") to true' >/dev/null 2>&1 || true
       sleep 3
       osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Valheim") to true' >/dev/null 2>&1 || true
     ) &
-    caffeinate -u -t 240 "${cmd[@]}"
+    "${cmd[@]}"
   else
     "${cmd[@]}"
   fi
