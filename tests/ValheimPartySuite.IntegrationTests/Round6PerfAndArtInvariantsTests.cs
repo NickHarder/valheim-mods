@@ -883,6 +883,307 @@ namespace ValheimPartySuite.IntegrationTests
         }
 
         // -----------------------------------------------------------------
+        // 9. Round 11 Monumental Loki Pedestal, 3-Method Hoverables & Animated Components Audit
+        // -----------------------------------------------------------------
+
+        [Fact]
+        public void Invariant09_MonumentalLokiPedestalAndThreeMethodHoverablesAcrossAllFiveMods()
+        {
+            const string PedestalModelId = "deathrun_loki_pedestal";
+            const double MinMonumentalHeightY = 1.95;
+            const double MinProtrudingLeverX = 1.05;
+            const int MinPedestalTriangles = 700;
+
+            string root = LocateWorkspaceRoot();
+            var errors = new List<string>();
+            int totalHoverableTypesAudited = 0;
+
+            var requiredTypesByMod = new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["Deathrun"] = new[] { "LokiPedestalVisualAnimator", "PendulumAxeSwingAnimator" },
+                ["TTT"] = new[] { "TttAstrolabeAnimator", "TttBloodOathInteractable" },
+                ["Flood"] = new[] { "FloodDeckBallistaAnimator" }
+            };
+
+            string[] requiredHoverableMethods = { "GetHoverText", "GetHoverName", "GetHoverOffset" };
+
+            // Part 1 & Part 3: Scan ALL 5 compiled Release mod DLLs with Mono.Cecil (zero System.Reflection loads)
+            bool foundEmbeddedPedestalObj = false;
+
+            foreach (ModDllSpec spec in AllFiveMods)
+            {
+                string dllPath = Path.Combine(root, spec.RelativeDllPath);
+                if (!File.Exists(dllPath))
+                {
+                    errors.Add($"{spec.ModId}: Compiled Release DLL missing at {dllPath}");
+                    continue;
+                }
+
+                using AssemblyDefinition asm = ReadAssemblyMetadataOnly(dllPath);
+                List<TypeDefinition> allTypes = CollectAllTypes(asm.MainModule);
+                var typesByFullName = new Dictionary<string, TypeDefinition>(StringComparer.Ordinal);
+                foreach (TypeDefinition t in allTypes)
+                {
+                    typesByFullName[t.FullName] = t;
+                }
+
+                // 1. Audit every TypeDefinition implementing Valheim 1.0's 3-method Hoverable interface
+                foreach (TypeDefinition type in allTypes)
+                {
+                    if (type.IsInterface || !type.HasInterfaces)
+                    {
+                        continue;
+                    }
+
+                    bool implementsHoverable = type.Interfaces.Any(ii =>
+                        string.Equals(ii.InterfaceType?.Name, "Hoverable", StringComparison.Ordinal));
+                    if (!implementsHoverable)
+                    {
+                        continue;
+                    }
+
+                    totalHoverableTypesAudited++;
+
+                    foreach (string requiredMethod in requiredHoverableMethods)
+                    {
+                        if (!TypeImplementsZeroArgMethodInModule(type, requiredMethod, typesByFullName))
+                        {
+                            errors.Add(
+                                $"{spec.ModId}: Hoverable type '{type.FullName}' is missing Valheim 1.0 method '{requiredMethod}()'.");
+                        }
+                    }
+                }
+
+                // 2B. Audit embedded deathrun_loki_pedestal.obj inside ValheimDeathrun.dll
+                if (string.Equals(spec.ModId, "Deathrun", StringComparison.Ordinal))
+                {
+                    EmbeddedResource? pedestalRes = asm.MainModule.Resources
+                        .OfType<EmbeddedResource>()
+                        .FirstOrDefault(r =>
+                            r.Name.EndsWith(".obj", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(
+                                ExtractModelIdFromResourceName(r.Name),
+                                PedestalModelId,
+                                StringComparison.OrdinalIgnoreCase));
+
+                    if (pedestalRes == null)
+                    {
+                        errors.Add("Deathrun: Missing embedded 'deathrun_loki_pedestal.obj' resource in ValheimDeathrun.dll.");
+                    }
+                    else
+                    {
+                        foundEmbeddedPedestalObj = true;
+                        byte[] objBytes = pedestalRes.GetResourceData();
+                        if (objBytes.Length == 0)
+                        {
+                            errors.Add($"Deathrun:Embedded[{pedestalRes.Name}] is empty (0 bytes).");
+                        }
+                        else
+                        {
+                            ObjAuditResult embeddedObj = AuditObjText(Encoding.UTF8.GetString(objBytes));
+                            AppendMonumentalPedestalErrors(
+                                $"Deathrun:Embedded[{pedestalRes.Name}]",
+                                embeddedObj,
+                                MinMonumentalHeightY,
+                                MinProtrudingLeverX,
+                                MinPedestalTriangles,
+                                errors);
+                        }
+                    }
+                }
+
+                // 3. Verify required animated/interactive component types exist in Deathrun, TTT, and Flood DLLs
+                if (requiredTypesByMod.TryGetValue(spec.ModId, out string[]? requiredTypeNames))
+                {
+                    foreach (string requiredTypeName in requiredTypeNames)
+                    {
+                        bool exists = allTypes.Any(t => string.Equals(t.Name, requiredTypeName, StringComparison.Ordinal));
+                        if (!exists)
+                        {
+                            errors.Add(
+                                $"{spec.ModId}: Required component type '{requiredTypeName}' not found in {spec.RelativeDllPath}.");
+                        }
+                    }
+                }
+            }
+
+            if (totalHoverableTypesAudited == 0)
+            {
+                errors.Add("Expected at least one Hoverable implementation across AllFiveMods, found 0.");
+            }
+
+            if (!foundEmbeddedPedestalObj)
+            {
+                errors.Add("Did not audit embedded deathrun_loki_pedestal.obj inside ValheimDeathrun.dll.");
+            }
+
+            // Part 2A: Audit deathrun_loki_pedestal.obj in assets/custom-models/manifest.json and on disk
+            string manifestPath = Path.Combine(root, "assets", "custom-models", "manifest.json");
+            if (!File.Exists(manifestPath))
+            {
+                errors.Add($"Missing custom-models manifest: {manifestPath}");
+            }
+            else
+            {
+                using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(manifestPath, Encoding.UTF8));
+                if (!doc.RootElement.TryGetProperty("models", out JsonElement modelsEl) ||
+                    modelsEl.ValueKind != JsonValueKind.Object ||
+                    !modelsEl.TryGetProperty(PedestalModelId, out JsonElement pedestalEl))
+                {
+                    errors.Add($"manifest.json is missing models['{PedestalModelId}'].");
+                }
+                else
+                {
+                    int manifestTris = pedestalEl.TryGetProperty("triangles", out JsonElement trisEl)
+                        ? trisEl.GetInt32()
+                        : -1;
+                    int manifestInv = pedestalEl.TryGetProperty("inverted_faces", out JsonElement invEl)
+                        ? invEl.GetInt32()
+                        : -1;
+                    int manifestDeg = pedestalEl.TryGetProperty("degenerate_faces", out JsonElement degEl)
+                        ? degEl.GetInt32()
+                        : -1;
+
+                    if (manifestTris < MinPedestalTriangles || manifestTris > MaxModelTriangles)
+                    {
+                        errors.Add(
+                            $"manifest[{PedestalModelId}]: triangles={manifestTris} outside required monumental range [{MinPedestalTriangles}, {MaxModelTriangles}].");
+                    }
+
+                    if (manifestInv != 0)
+                    {
+                        errors.Add($"manifest[{PedestalModelId}]: inverted_faces={manifestInv} (must be 0).");
+                    }
+
+                    if (manifestDeg != 0)
+                    {
+                        errors.Add($"manifest[{PedestalModelId}]: degenerate_faces={manifestDeg} (must be 0).");
+                    }
+
+                    if (pedestalEl.TryGetProperty("bounds_max", out JsonElement boundsMaxEl) &&
+                        boundsMaxEl.ValueKind == JsonValueKind.Array &&
+                        boundsMaxEl.GetArrayLength() >= 2)
+                    {
+                        double manifestMaxX = boundsMaxEl[0].GetDouble();
+                        double manifestMaxY = boundsMaxEl[1].GetDouble();
+                        if (manifestMaxY < MinMonumentalHeightY)
+                        {
+                            errors.Add(
+                                $"manifest[{PedestalModelId}]: bounds_max.Y={manifestMaxY:F4}m < required monumental height {MinMonumentalHeightY:F2}m.");
+                        }
+
+                        if (manifestMaxX < MinProtrudingLeverX)
+                        {
+                            errors.Add(
+                                $"manifest[{PedestalModelId}]: bounds_max.X={manifestMaxX:F4}m < required protruding 3D lever reach {MinProtrudingLeverX:F2}m.");
+                        }
+                    }
+                    else
+                    {
+                        errors.Add($"manifest[{PedestalModelId}]: missing or invalid bounds_max array.");
+                    }
+
+                    string? relObj = pedestalEl.TryGetProperty("files", out JsonElement filesEl) &&
+                                     filesEl.ValueKind == JsonValueKind.Object &&
+                                     filesEl.TryGetProperty("obj", out JsonElement objEl)
+                        ? objEl.GetString()
+                        : null;
+
+                    if (string.IsNullOrWhiteSpace(relObj))
+                    {
+                        errors.Add($"manifest[{PedestalModelId}]: missing files.obj path.");
+                    }
+                    else
+                    {
+                        string absObj = Path.Combine(root, relObj);
+                        if (!File.Exists(absObj))
+                        {
+                            errors.Add($"manifest[{PedestalModelId}]: referenced OBJ missing on disk: {absObj}");
+                        }
+                        else
+                        {
+                            ObjAuditResult diskObj = AuditObjText(File.ReadAllText(absObj, Encoding.UTF8));
+                            AppendMonumentalPedestalErrors(
+                                $"manifest-disk[{PedestalModelId}]",
+                                diskObj,
+                                MinMonumentalHeightY,
+                                MinProtrudingLeverX,
+                                MinPedestalTriangles,
+                                errors);
+                        }
+                    }
+                }
+            }
+
+            Assert.True(
+                errors.Count == 0,
+                "Round 11 monumental Loki pedestal, 3-method Hoverable & animated component invariant audit failed:\n" +
+                string.Join("\n", errors));
+        }
+
+        private static bool TypeImplementsZeroArgMethodInModule(
+            TypeDefinition startType,
+            string methodName,
+            Dictionary<string, TypeDefinition> typesByFullName)
+        {
+            TypeDefinition? current = startType;
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (current != null && visited.Add(current.FullName))
+            {
+                bool hasMethod = current.Methods.Any(m =>
+                    !m.IsStatic &&
+                    m.Parameters.Count == 0 &&
+                    (string.Equals(m.Name, methodName, StringComparison.Ordinal) ||
+                     m.Name.EndsWith("." + methodName, StringComparison.Ordinal)));
+                if (hasMethod)
+                {
+                    return true;
+                }
+
+                string? baseFullName = current.BaseType?.FullName;
+                if (baseFullName != null && typesByFullName.TryGetValue(baseFullName, out TypeDefinition? baseDef))
+                {
+                    current = baseDef;
+                }
+                else
+                {
+                    current = null;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AppendMonumentalPedestalErrors(
+            string label,
+            ObjAuditResult res,
+            double minHeightY,
+            double minLeverX,
+            int minTriangles,
+            List<string> errors)
+        {
+            AppendObjAuditErrors(label, res, errors);
+
+            if (res.Triangles < minTriangles || res.Triangles > MaxModelTriangles)
+            {
+                errors.Add(
+                    $"{label}: triangles={res.Triangles} outside required monumental pedestal range [{minTriangles}, {MaxModelTriangles}].");
+            }
+
+            if (res.MaxY < minHeightY)
+            {
+                errors.Add(
+                    $"{label}: MaxY={res.MaxY:F4}m < required monumental above-ground height {minHeightY:F2}m (~2.04m).");
+            }
+
+            if (res.MaxX < minLeverX)
+            {
+                errors.Add(
+                    $"{label}: MaxX={res.MaxX:F4}m < required protruding 3D lever reach {minLeverX:F2}m.");
+            }
+        }
+
+        // -----------------------------------------------------------------
         // Mono.Cecil Static Inspection Helpers (Zero System.Reflection Loads)
         // -----------------------------------------------------------------
 
@@ -1281,7 +1582,13 @@ namespace ValheimPartySuite.IntegrationTests
             int DegenerateFaces,
             int NonUnitNormals,
             int OutOfRangeUvs,
-            int InvalidFaceIndices);
+            int InvalidFaceIndices,
+            double MinX = 0.0,
+            double MaxX = 0.0,
+            double MinY = 0.0,
+            double MaxY = 0.0,
+            double MinZ = 0.0,
+            double MaxZ = 0.0);
 
         private static ObjAuditResult AuditObjText(string objText)
         {
@@ -1295,6 +1602,12 @@ namespace ValheimPartySuite.IntegrationTests
             int nonUnitNormals = 0;
             int outOfRangeUvs = 0;
             int invalidIndices = 0;
+            double minX = double.PositiveInfinity;
+            double maxX = double.NegativeInfinity;
+            double minY = double.PositiveInfinity;
+            double maxY = double.NegativeInfinity;
+            double minZ = double.PositiveInfinity;
+            double maxZ = double.NegativeInfinity;
 
             using var reader = new StringReader(objText);
             string? rawLine;
@@ -1308,10 +1621,16 @@ namespace ValheimPartySuite.IntegrationTests
                     string[] p = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                     if (p.Length >= 4)
                     {
-                        vs.Add((
-                            double.Parse(p[1], CultureInfo.InvariantCulture),
-                            double.Parse(p[2], CultureInfo.InvariantCulture),
-                            double.Parse(p[3], CultureInfo.InvariantCulture)));
+                        double vx = double.Parse(p[1], CultureInfo.InvariantCulture);
+                        double vy = double.Parse(p[2], CultureInfo.InvariantCulture);
+                        double vz = double.Parse(p[3], CultureInfo.InvariantCulture);
+                        if (vx < minX) minX = vx;
+                        if (vx > maxX) maxX = vx;
+                        if (vy < minY) minY = vy;
+                        if (vy > maxY) maxY = vy;
+                        if (vz < minZ) minZ = vz;
+                        if (vz > maxZ) maxZ = vz;
+                        vs.Add((vx, vy, vz));
                     }
                 }
                 else if (line.StartsWith("vt ", StringComparison.Ordinal))
@@ -1426,7 +1745,13 @@ namespace ValheimPartySuite.IntegrationTests
                 DegenerateFaces: degenerate,
                 NonUnitNormals: nonUnitNormals,
                 OutOfRangeUvs: outOfRangeUvs,
-                InvalidFaceIndices: invalidIndices);
+                InvalidFaceIndices: invalidIndices,
+                MinX: vs.Count > 0 ? minX : 0.0,
+                MaxX: vs.Count > 0 ? maxX : 0.0,
+                MinY: vs.Count > 0 ? minY : 0.0,
+                MaxY: vs.Count > 0 ? maxY : 0.0,
+                MinZ: vs.Count > 0 ? minZ : 0.0,
+                MaxZ: vs.Count > 0 ? maxZ : 0.0);
         }
 
         private static int ParseObjIndex(string token, int count)

@@ -2738,11 +2738,11 @@ def mat_forged_dark_iron(
 
 def mat_loki_walnut_inlay_cap(name="LokiWalnutInlayCap"):
     """
-    R9 AAA Loki pedestal top cap & lever grip shader:
-      - Top cap (Z > 1.175m): inlaid warm weathered walnut wood (#3E2412 -> #6F4423 -> #9A6538)
+    R11 AAA Loki pedestal top cap & lever grip shader (monumental 2.04m proportions):
+      - Top cap (Z > 1.930m and r < 0.65m): inlaid warm weathered walnut wood (#3E2412 -> #6F4423 -> #9A6538)
         with marquetry grain & carved inner bevel ring, framed inside a dark hammered forged-iron rim
-        (#1E2228 -> #454C57 with burnished rim catchlight #6E7785) around r > 0.226m or chamfer edges!
-      - Lever wooden grip handle (Z <= 1.175m): pure rich warm weathered walnut wood!
+        (#1E2228 -> #454C57 with burnished rim catchlight #6E7785) around r > 0.317m or chamfer edges!
+      - Lever wooden grip handle (Z <= 1.930m or r >= 0.65m): pure rich warm weathered walnut wood!
     """
     mat, nt, bsdf = _new_mat(name, roughness=0.56, preview_metallic=0.18)
     geom = nt.nodes.new("ShaderNodeNewGeometry")
@@ -2795,7 +2795,7 @@ def mat_loki_walnut_inlay_cap(name="LokiWalnutInlayCap"):
     ew3.color = hex_lin("#B57D4A")
     nt.links.new(w_fac.outputs["Value"], walnut_ramp.inputs["Fac"])
 
-    # 2. Radial forged-iron rim mask on the octagonal top cap (Z > 1.175)
+    # 2. Radial forged-iron rim mask on the octagonal top cap (Z > 1.930 and r < 0.65 so lever grip stays pure walnut)
     vec_xy = nt.nodes.new("ShaderNodeCombineXYZ")
     nt.links.new(sep_p.outputs["X"], vec_xy.inputs["X"])
     nt.links.new(sep_p.outputs["Y"], vec_xy.inputs["Y"])
@@ -2803,16 +2803,30 @@ def mat_loki_walnut_inlay_cap(name="LokiWalnutInlayCap"):
     rad_xy.operation = "LENGTH"
     nt.links.new(vec_xy.outputs["Vector"], rad_xy.inputs[0])
 
-    is_cap_z = nt.nodes.new("ShaderNodeMapRange")
-    is_cap_z.inputs["From Min"].default_value = 1.170
-    is_cap_z.inputs["From Max"].default_value = 1.182
-    is_cap_z.clamp = True
-    nt.links.new(sep_p.outputs["Z"], is_cap_z.inputs["Value"])
+    is_cap_z_raw = nt.nodes.new("ShaderNodeMapRange")
+    is_cap_z_raw.inputs["From Min"].default_value = 1.928
+    is_cap_z_raw.inputs["From Max"].default_value = 1.942
+    is_cap_z_raw.clamp = True
+    nt.links.new(sep_p.outputs["Z"], is_cap_z_raw.inputs["Value"])
 
-    # Outer radial forged-iron rim (r > 0.215) OR chamfered cap edge wall (normal.z < 0.85)
+    is_cap_r = nt.nodes.new("ShaderNodeMapRange")
+    is_cap_r.inputs["From Min"].default_value = 0.56
+    is_cap_r.inputs["From Max"].default_value = 0.64
+    is_cap_r.inputs["To Min"].default_value = 1.0
+    is_cap_r.inputs["To Max"].default_value = 0.0
+    is_cap_r.clamp = True
+    nt.links.new(rad_xy.outputs["Value"], is_cap_r.inputs["Value"])
+
+    is_cap_z = nt.nodes.new("ShaderNodeMath")
+    is_cap_z.operation = "MULTIPLY"
+    is_cap_z.use_clamp = True
+    nt.links.new(is_cap_z_raw.outputs["Result"], is_cap_z.inputs[0])
+    nt.links.new(is_cap_r.outputs["Result"], is_cap_z.inputs[1])
+
+    # Outer radial forged-iron rim (r > 0.317) OR chamfered cap edge wall (normal.z < 0.85)
     rad_rim = nt.nodes.new("ShaderNodeMapRange")
-    rad_rim.inputs["From Min"].default_value = 0.206
-    rad_rim.inputs["From Max"].default_value = 0.222
+    rad_rim.inputs["From Min"].default_value = 0.317
+    rad_rim.inputs["From Max"].default_value = 0.341
     rad_rim.clamp = True
     nt.links.new(rad_xy.outputs["Value"], rad_rim.inputs["Value"])
 
@@ -2831,19 +2845,19 @@ def mat_loki_walnut_inlay_cap(name="LokiWalnutInlayCap"):
     iron_mask.operation = "MULTIPLY"
     iron_mask.use_clamp = True
     nt.links.new(rim_any.outputs["Value"], iron_mask.inputs[0])
-    nt.links.new(is_cap_z.outputs["Result"], iron_mask.inputs[1])
+    nt.links.new(is_cap_z.outputs["Value"], iron_mask.inputs[1])
 
-    # Recessed dark bezel groove right where inlaid walnut meets forged-iron rim (r ~ 0.206)
+    # Recessed dark bezel groove right where inlaid walnut meets forged-iron rim (r ~ 0.314)
     groove_sub = nt.nodes.new("ShaderNodeMath")
     groove_sub.operation = "SUBTRACT"
-    groove_sub.inputs[1].default_value = 0.204
+    groove_sub.inputs[1].default_value = 0.314
     nt.links.new(rad_xy.outputs["Value"], groove_sub.inputs[0])
     groove_abs = nt.nodes.new("ShaderNodeMath")
     groove_abs.operation = "ABSOLUTE"
     nt.links.new(groove_sub.outputs["Value"], groove_abs.inputs[0])
     groove_band = nt.nodes.new("ShaderNodeMapRange")
     groove_band.inputs["From Min"].default_value = 0.0
-    groove_band.inputs["From Max"].default_value = 0.015
+    groove_band.inputs["From Max"].default_value = 0.023
     groove_band.inputs["To Min"].default_value = 1.0
     groove_band.inputs["To Max"].default_value = 0.0
     groove_band.clamp = True
@@ -2853,7 +2867,7 @@ def mat_loki_walnut_inlay_cap(name="LokiWalnutInlayCap"):
     bezel_groove.operation = "MULTIPLY"
     bezel_groove.use_clamp = True
     nt.links.new(groove_band.outputs["Result"], bezel_groove.inputs[0])
-    nt.links.new(is_cap_z.outputs["Result"], bezel_groove.inputs[1])
+    nt.links.new(is_cap_z.outputs["Value"], bezel_groove.inputs[1])
 
     # 3. Hammered forged-iron outer rim color + burnished bevel catchlight
     vor_i = nt.nodes.new("ShaderNodeTexVoronoi")
@@ -5605,70 +5619,81 @@ def build_deathrun_loki_pedestal():
 
     rot8 = math.pi / 8.0
 
-    # 1. Three-step octagonal dark-slate/timber stepped base (Z = -0.25 buried -> +0.28)
-    bm_add_cylinder(bm, (0.0, 0.0, -0.25), (0.0, 0.0, 0.06), 0.48, 0.47, 8, 0, rot_phase=rot8)
-    bm_add_cylinder(bm, (0.0, 0.0, 0.06), (0.0, 0.0, 0.17), 0.40, 0.39, 8, 0, rot_phase=rot8)
-    bm_add_cylinder(bm, (0.0, 0.0, 0.17), (0.0, 0.0, 0.28), 0.33, 0.32, 8, 1, rot_phase=rot8)
+    # 1. Monumental 3-step octagonal plinth (Z_blender = -0.32 buried -> +0.46m; flat-to-flat ~1.33m)
+    bm_add_cylinder(bm, (0.0, 0.0, -0.32), (0.0, 0.0, 0.10), 0.72, 0.70, 8, 0, rot_phase=rot8)
+    bm_add_cylinder(bm, (0.0, 0.0, 0.10), (0.0, 0.0, 0.28), 0.60, 0.58, 8, 0, rot_phase=rot8)
+    bm_add_cylinder(bm, (0.0, 0.0, 0.28), (0.0, 0.0, 0.46), 0.50, 0.48, 8, 1, rot_phase=rot8)
 
-    # 2. Thick vertical chamfered oak octagonal column + recessed glowing emerald rune waist band
-    bm_add_cylinder(bm, (0.0, 0.0, 0.28), (0.0, 0.0, 0.50), 0.275, 0.268, 8, 1, rot_phase=rot8)
-    bm_add_cylinder(bm, (0.0, 0.0, 0.50), (0.0, 0.0, 0.65), 0.256, 0.256, 8, 5, rot_phase=rot8)
-    for zr in (0.495, 0.655):
-        bm_add_cylinder(bm, (0.0, 0.0, zr - 0.018), (0.0, 0.0, zr + 0.018), 0.284, 0.284, 8, 3, rot_phase=rot8)
-    bm_add_cylinder(bm, (0.0, 0.0, 0.66), (0.0, 0.0, 1.09), 0.268, 0.272, 8, 1, rot_phase=rot8)
+    # 2. Chamfered charred-oak octagonal column + recessed #18FF78 emerald Elder Futhark rune waist belt
+    bm_add_cylinder(bm, (0.0, 0.0, 0.46), (0.0, 0.0, 0.82), 0.42, 0.41, 8, 1, rot_phase=rot8)
+    bm_add_cylinder(bm, (0.0, 0.0, 0.82), (0.0, 0.0, 1.08), 0.392, 0.392, 8, 5, rot_phase=rot8)
+    for zr in (0.81, 1.09):
+        bm_add_cylinder(bm, (0.0, 0.0, zr - 0.026), (0.0, 0.0, zr + 0.026), 0.435, 0.435, 8, 3, rot_phase=rot8)
+    bm_add_cylinder(bm, (0.0, 0.0, 1.10), (0.0, 0.0, 1.79), 0.41, 0.416, 8, 1, rot_phase=rot8)
 
-    # 3. Riveted dark forged-iron upper collar + inlaid warm weathered walnut wood cap inside forged-iron rim
-    bm_add_cylinder(bm, (0.0, 0.0, 1.08), (0.0, 0.0, 1.185), 0.296, 0.300, 8, 3, rot_phase=rot8)
+    # 3. Upper forged-iron riveted rim + inlaid warm walnut cap (Z_blender = 1.78 -> 2.04m)
+    bm_add_cylinder(bm, (0.0, 0.0, 1.78), (0.0, 0.0, 1.94), 0.452, 0.458, 8, 3, rot_phase=rot8)
     for i in range(8):
         a = i * (2.0 * math.pi / 8.0)
-        bm_add_rivet(bm, (math.cos(a) * 0.294, math.sin(a) * 0.294, 1.132), (math.cos(a), math.sin(a), 0.0), 0.020, 0.019, 3)
+        # Octagon flat face at Z=1.86 sits at r*cos(pi/8)=0.4204; embed base 2mm at r=0.418 so zero air gap
+        bm_add_rivet(bm, (math.cos(a) * 0.418, math.sin(a) * 0.418, 1.86), (math.cos(a), math.sin(a), 0.0), 0.028, 0.028, 3)
     bm_add_lathe(
         bm,
-        (0.0, 0.0, 1.18),
-        [(0.294, 0.0), (0.302, 0.036), (0.268, 0.064)],
+        (0.0, 0.0, 1.935),
+        [(0.454, 0.0), (0.465, 0.056), (0.412, 0.105)],
         8,
         2,
         rot_phase=rot8,
     )
 
-    # 4. Sharper Sculpted Deep-Carved Antique-Bronze Horned Loki Mask Relief on front (+Y = +Z_unity)
-    # Recessed dark-iron backing medallion behind bronze mask for sharp silhouette separation
-    bm_add_box(bm, (0.0, 0.262, 0.875), (0.185, 0.025, 0.245), 3, bevel=0.010)
-    # Faceted angular bronze mask face plate (tapered chin & sculpted cheekbones)
-    bm_add_box(bm, (0.0, 0.278, 0.885), (0.148, 0.044, 0.165), 4, bevel=0.016)
-    bm_add_box(bm, (0.0, 0.282, 0.785), (0.092, 0.044, 0.068), 4, bevel=0.014)
-    # Sharp V-angled Norse Loki brow crest + prominent nasal bridge + sly cheekbone ridges
+    # 4. Eye-Level Deep-Carved Antique-Bronze Horned Loki Mask (+Y_blender = +Z_unity, Z = 1.24..1.88m)
+    # Recessed dark-iron backing medallion seated flush against upper oak +Y flat face (y=0.382)
+    bm_add_box(bm, (0.0, 0.402, 1.445), (0.292, 0.048, 0.388), 3, bevel=0.015)
+    # Faceted angular bronze mask face plate + tapered chin (~1.58x monumental scale)
+    bm_add_box(bm, (0.0, 0.427, 1.461), (0.234, 0.070, 0.261), 4, bevel=0.024)
+    bm_add_box(bm, (0.0, 0.434, 1.303), (0.145, 0.070, 0.107), 4, bevel=0.020)
+    # Sharp V-angled Norse Loki brow crest + sly cheekbone ridges + recessed dark-iron eye slits
     for sx in (-1.0, 1.0):
-        bm_add_box(bm, (sx * 0.046, 0.304, 0.930), (0.074, 0.036, 0.030), 4, rot=(0.0, sx * -0.26, 0.0), bevel=0.006)
-        bm_add_box(bm, (sx * 0.048, 0.298, 0.855), (0.056, 0.032, 0.034), 4, rot=(0.0, sx * 0.20, 0.0), bevel=0.006)
-        # Recessed dark-iron eye slit beneath angled brow
-        bm_add_box(bm, (sx * 0.036, 0.296, 0.896), (0.038, 0.022, 0.016), 3, rot=(0.0, sx * -0.22, 0.0))
+        bm_add_box(bm, (sx * 0.073, 0.468, 1.532), (0.117, 0.057, 0.047), 4, rot=(0.0, sx * -0.26, 0.0), bevel=0.009)
+        bm_add_box(bm, (sx * 0.076, 0.459, 1.413), (0.088, 0.051, 0.054), 4, rot=(0.0, sx * 0.20, 0.0), bevel=0.009)
+        bm_add_box(bm, (sx * 0.057, 0.456, 1.478), (0.060, 0.035, 0.025), 3, rot=(0.0, sx * -0.22, 0.0))
     # Sharp vertical nasal ridge & helm crown band
-    bm_add_box(bm, (0.0, 0.308, 0.882), (0.028, 0.040, 0.105), 4, bevel=0.006)
-    bm_add_box(bm, (0.0, 0.288, 0.962), (0.162, 0.042, 0.034), 4, bevel=0.008)
-    # Swept sharp tapered curved bronze Loki helm horns
+    bm_add_box(bm, (0.0, 0.475, 1.456), (0.044, 0.063, 0.166), 4, bevel=0.009)
+    bm_add_box(bm, (0.0, 0.443, 1.582), (0.256, 0.066, 0.054), 4, bevel=0.012)
+    # Swept sharp tapered curved bronze Loki helm horns clearing the upper iron collar cleanly
     for sx in (-1.0, 1.0):
         h_pts = [
-            (sx * 0.052, 0.284, 0.955),
-            (sx * 0.118, 0.302, 1.015),
-            (sx * 0.132, 0.296, 1.100),
-            (sx * 0.092, 0.288, 1.160),
+            (sx * 0.082, 0.438, 1.571),
+            (sx * 0.186, 0.468, 1.666),
+            (sx * 0.208, 0.465, 1.795),
+            (sx * 0.146, 0.464, 1.880),
         ]
-        bm_add_tube_along_curve(bm, h_pts, [0.028, 0.021, 0.014, 0.005], 6, 4)
+        bm_add_tube_along_curve(bm, h_pts, [0.044, 0.033, 0.022, 0.008], 6, 4)
 
-    # 5. Thickened (+45% cross-section!) warm-iron specular side lever housing + heavy pull lever shaft off +X
-    bm_add_box(bm, (0.275, 0.0, 0.89), (0.088, 0.27, 0.34), 6, bevel=0.014)
-    for sy in (-0.092, 0.092):
-        bm_add_box(bm, (0.370, sy, 0.89), (0.195, 0.052, 0.28), 6, bevel=0.015)
-    bm_add_cylinder(bm, (0.375, -0.138, 0.86), (0.375, 0.138, 0.86), 0.038, 0.038, 6, 4)
+    # 5. Shoulder-height side lever housing + cleanly separable articulated pull lever arm (+X)
+    # Pivot center: (X=0.580, Y_blender=0.0, Z_blender=1.440) -> Unity (0.580, 1.440, 0.0)
+    # Unity runtime lever-split predicate: cx > 0.595 && |cz| < 0.095 && cy > 1.38
+    # Housing backing plate (max X = 0.490 << 0.595)
+    bm_add_box(bm, (0.425, 0.0, 1.48), (0.13, 0.38, 0.48), 6, bevel=0.018)
+    # Twin cheek brackets (|Y_blender| >= 0.111m > 0.095m so zero triangles match |cz| < 0.095)
+    for sy in (-0.145, 0.145):
+        bm_add_box(bm, (0.555, sy, 1.48), (0.26, 0.068, 0.38), 6, bevel=0.018)
+    # Bronze horizontal pivot axle:
+    # - Outer pivot caps at exact (0.580, ±0.105..±0.205, 1.440) stay strictly outside |cz| < 0.095
+    # - Inner axle bridge spans between cheeks with max X = 0.556 + 0.040*cos(pi/8) = 0.593 < 0.595
+    bm_add_cylinder(bm, (0.580, -0.205, 1.440), (0.580, -0.105, 1.440), 0.046, 0.046, 8, 4)
+    bm_add_cylinder(bm, (0.580, 0.105, 1.440), (0.580, 0.205, 1.440), 0.046, 0.046, 8, 4)
+    bm_add_cylinder(bm, (0.556, -0.120, 1.440), (0.556, 0.120, 1.440), 0.040, 0.040, 8, 4, rot_phase=rot8)
 
-    p_piv = Vector((0.375, 0.0, 0.86))
+    # Articulated pull lever arm: every triangle satisfies cx > 0.600, |cz| <= 0.068 < 0.095, cy > 1.41
     arm_dir = Vector((math.cos(math.radians(36.0)), 0.0, math.sin(math.radians(36.0))))
-    p_mid = p_piv + arm_dir * 0.31
-    p_end = p_piv + arm_dir * 0.49
-    bm_add_cylinder(bm, p_piv, p_mid, 0.038, 0.030, 6, 6)
-    bm_add_cylinder(bm, p_mid - arm_dir * 0.02, p_end, 0.052, 0.044, 8, 2)
-    bm_add_cylinder(bm, p_end, p_end + arm_dir * 0.032, 0.046, 0.029, 8, 6)
+    p_piv = Vector((0.614, 0.0, 1.450))
+    p_mid = p_piv + arm_dir * 0.46
+    p_end = p_piv + arm_dir * 0.72
+    bm_add_cylinder(bm, p_piv, p_mid, 0.044, 0.036, 8, 6)
+    bm_add_cylinder(bm, p_mid - arm_dir * 0.03, p_mid + arm_dir * 0.015, 0.048, 0.064, 8, 6)
+    bm_add_cylinder(bm, p_mid - arm_dir * 0.01, p_end, 0.068, 0.056, 10, 2)
+    bm_add_cylinder(bm, p_end, p_end + arm_dir * 0.048, 0.058, 0.036, 10, 6)
 
     def assign_loki_uv(mesh, uv_layer):
         for poly in mesh.polygons:
@@ -5684,7 +5709,7 @@ def build_deathrun_loki_pedestal():
                 while da < -math.pi:
                     da += 2.0 * math.pi
                 u = (c_shifted + da) / (2.0 * math.pi)
-                v = clamp01((co.z - 0.50) / 0.15)
+                v = clamp01((co.z - 0.82) / 0.26)
                 uv_layer.data[li].uv = (u, v)
 
     def assign_loki_hero_bake_uv(mesh, bake_uv):
@@ -5704,7 +5729,7 @@ def build_deathrun_loki_pedestal():
                     if da > math.pi:
                         da -= 2.0 * math.pi
                     local_u = clamp01(da / (2.0 * math.pi / 8.0))
-                    local_v = clamp01((co.z - 0.50) / 0.15)
+                    local_v = clamp01((co.z - 0.82) / 0.26)
                     bake_uv.data[li].uv = (lerp(su0, su1, local_u), lerp(0.008, 0.245, local_v))
 
     hero_packer = {

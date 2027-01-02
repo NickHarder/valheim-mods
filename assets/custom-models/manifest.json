@@ -110,26 +110,26 @@
     "deathrun_loki_pedestal": {
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
-      "unique_vertices": 616,
-      "unique_uvs": 1504,
-      "unique_normals": 460,
-      "triangles": 1080,
+      "unique_vertices": 680,
+      "unique_uvs": 1587,
+      "unique_normals": 487,
+      "triangles": 1196,
       "bounds_min": [
-        -0.4435,
-        -0.25,
-        -0.4435
+        -0.6652,
+        -0.32,
+        -0.6652
       ],
       "bounds_max": [
-        0.8144,
-        1.244,
-        0.4435
+        1.2554,
+        2.04,
+        0.6652
       ],
       "dimensions_m": [
-        1.2578,
-        1.494,
-        0.8869
+        1.9206,
+        2.36,
+        1.3304
       ],
-      "signed_volume_m3": 0.51958,
+      "signed_volume_m3": 1.7868,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 12338,
