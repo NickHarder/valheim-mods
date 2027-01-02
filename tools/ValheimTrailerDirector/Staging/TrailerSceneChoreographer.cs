@@ -4187,10 +4187,21 @@ namespace ValheimTrailerDirector.Staging
             {
                 MessageHud mh = MessageHud.instance;
                 if (mh == null) return;
-                try { mh.HideAll(); } catch { }
+                // Do NOT call mh.HideAll(): Valheim 1.0.32's MessageHud.HideAll() throws
+                // ArgumentOutOfRangeException when message queues are active. Clear queues & text directly.
                 if (mh.m_msgQeue != null) mh.m_msgQeue.Clear();
-                if (mh.m_messageText != null) mh.m_messageText.text = string.Empty;
-                if (mh.m_messageCenterText != null) mh.m_messageCenterText.text = string.Empty;
+                if (mh.m_messageText != null)
+                {
+                    mh.m_messageText.text = string.Empty;
+                    mh.m_messageText.CrossFadeAlpha(0f, 0f, true);
+                }
+
+                if (mh.m_messageCenterText != null)
+                {
+                    mh.m_messageCenterText.text = string.Empty;
+                    mh.m_messageCenterText.CrossFadeAlpha(0f, 0f, true);
+                }
+
                 mh.m_msgQueueTimer = 99f;
 
                 // Clear Valheim 1.0 unlock / biome / icon toast queues & destroy any active 'New item' popups!
@@ -7382,20 +7393,39 @@ namespace ValheimTrailerDirector.Staging
                 return true;
             }
 
-            string numStr = seqIndex.ToString(CultureInfo.InvariantCulture);
             string paddedStr = seqIndex.ToString("D2", CultureInfo.InvariantCulture);
+            var indexSet = new HashSet<int>();
+            var tokenSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             string[] tokens = raw.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < tokens.Length; i++)
             {
                 string tok = tokens[i].Trim();
-                if (string.Equals(tok, numStr, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(tok, paddedStr, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(tok, "anim_" + paddedStr, StringComparison.OrdinalIgnoreCase) ||
-                    (!string.IsNullOrEmpty(slug) && string.Equals(tok, slug, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrEmpty(slug) && slug.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0))
+                if (tok.Length == 0)
                 {
-                    return true;
+                    continue;
                 }
+
+                if (int.TryParse(tok, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedIdx))
+                {
+                    indexSet.Add(parsedIdx);
+                }
+                else
+                {
+                    tokenSet.Add(tok);
+                }
+            }
+
+            if (indexSet.Contains(seqIndex))
+            {
+                return true;
+            }
+
+            if (tokenSet.Contains("anim_" + paddedStr) ||
+                tokenSet.Contains("seq_" + paddedStr) ||
+                (!string.IsNullOrEmpty(slug) && tokenSet.Contains(slug)))
+            {
+                return true;
             }
 
             return false;
@@ -7424,12 +7454,12 @@ namespace ValheimTrailerDirector.Staging
             var specs = new (int Index, string Slug, string Title, string Mod, string[] Labels, float[] Times, Func<AnimStripManifestEntry, string, IEnumerator> Runner)[]
             {
                 (1, "01_loki_lever_throw", "Loki Pedestal Lever Throw", "ValheimDeathrun",
-                    new[] { "Frame 1 (t0 Upright)", "Frame 2 (+0.18s Peak Slam)", "Frame 3 (+0.65s Recovery)" },
-                    new[] { 0.00f, 0.18f, 0.65f },
+                    new[] { "Frame 1 (t0 Upright)", "Frame 2 (+0.13s Peak Slam -68°)", "Frame 3 (+0.78s Recovery)" },
+                    new[] { 0.00f, 0.13f, 0.78f },
                     CaptureAnim01_LokiLeverThrow),
                 (2, "02_pendulum_blade_swing", "Pendulum Guillotine Blade Swing", "ValheimDeathrun",
-                    new[] { "Frame 1 (t0 Left Arc)", "Frame 2 (+0.35s Center Sweep)", "Frame 3 (+0.70s Right Arc)" },
-                    new[] { 0.00f, 0.35f, 0.70f },
+                    new[] { "Frame 1 (t0 Left Peak -36°)", "Frame 2 (+0.73s Center Sweep)", "Frame 3 (+1.46s Right Peak +36°)" },
+                    new[] { 0.00f, 0.73f, 1.46f },
                     CaptureAnim02_PendulumBladeSwing),
                 (3, "03_spleef_floe_crumble", "Runic Spleef Glacier Floe Crumble", "ValheimDeathrun",
                     new[] { "Frame 1 (t0 Intact Floe)", "Frame 2 (+0.30s Molten Tremor)", "Frame 3 (+0.75s Plunge/Tumble)" },
@@ -7440,23 +7470,23 @@ namespace ValheimTrailerDirector.Staging
                     new[] { 0.00f, 0.24f, 0.60f },
                     CaptureAnim04_PropHuntMorphTaunt),
                 (5, "05_guesswho_villager_motion", "Guess Who Great Hall Villager Motion", "ValheimPropHunt",
-                    new[] { "Frame 1 (t0 Crowd Idle/Walk)", "Frame 2 (+0.35s Stride/Turn)", "Frame 3 (+0.75s Bench/Stride Delta)" },
-                    new[] { 0.00f, 0.35f, 0.75f },
+                    new[] { "Frame 1 (t0 Crowd Walk/Idle)", "Frame 2 (+0.45s Stride/Turn)", "Frame 3 (+0.95s Bench/Stride Delta)" },
+                    new[] { 0.00f, 0.45f, 0.95f },
                     CaptureAnim05_GuessWhoVillagerMotion),
                 (6, "06_ttt_astrolabe_raven", "TTT Detective Astrolabe & Crime-Scene Raven", "ValheimTTT",
-                    new[] { "Frame 1 (t0 Rotor & Raven)", "Frame 2 (+0.25s Surge & Flap)", "Frame 3 (+0.55s Orbit Progress)" },
-                    new[] { 0.00f, 0.25f, 0.55f },
+                    new[] { "Frame 1 (t0 Rotor & Raven)", "Frame 2 (+0.30s Surge & Flap)", "Frame 3 (+0.65s Orbit Progress)" },
+                    new[] { 0.00f, 0.30f, 0.65f },
                     CaptureAnim06_TttAstrolabeRaven),
                 (7, "07_ttt_bot_corpse_kneel", "TTT Bot Corpse Inspection & Kneel", "ValheimTTT",
                     new[] { "Frame 1 (t0 Approach)", "Frame 2 (+0.35s Kneel Inspect)", "Frame 3 (+0.85s Weapon Ready)" },
                     new[] { 0.00f, 0.35f, 0.85f },
                     CaptureAnim07_TttBotCorpseKneel),
                 (8, "08_flood_ballista_recoil", "Flood Deck Ballista Fire & Recoil", "ValheimFlood",
-                    new[] { "Frame 1 (t0 Ready Aim)", "Frame 2 (+0.15s Recoil & Bolt)", "Frame 3 (+0.55s Yaw Recovery)" },
-                    new[] { 0.00f, 0.15f, 0.55f },
+                    new[] { "Frame 1 (t0 Ready Aim)", "Frame 2 (+0.06s Recoil & Bolt)", "Frame 3 (+0.55s Yaw Recovery)" },
+                    new[] { 0.00f, 0.06f, 0.55f },
                     CaptureAnim08_FloodBallistaRecoil),
                 (9, "09_flood_sail_rudder_repair", "Flood Barge Sail, Steering Oar & Repair", "ValheimFlood",
-                    new[] { "Frame 1 (t0 Port Oar & Sail)", "Frame 2 (+0.30s Oar Sweep & Repair)", "Frame 3 (+0.70s Starboard Follow-Through)" },
+                    new[] { "Frame 1 (t0 Port Oar & Idle Sail)", "Frame 2 (+0.30s Oar Sweep, Billow & Repair)", "Frame 3 (+0.70s Starboard & Repair Burst)" },
                     new[] { 0.00f, 0.30f, 0.70f },
                     CaptureAnim09_FloodSailRudderRepair),
                 (10, "10_flood_ship_capsize_sink", "Flood Barge Capsize & Plunge", "ValheimFlood",
@@ -7682,6 +7712,33 @@ namespace ValheimTrailerDirector.Staging
             return a;
         }
 
+        private static bool IsLiveSceneComponent(Component comp)
+        {
+            if (comp == null || comp.gameObject == null || !comp.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            if (comp is Behaviour beh && !beh.enabled)
+            {
+                return false;
+            }
+
+            Transform cur = comp.transform;
+            while (cur != null)
+            {
+                if (!string.IsNullOrEmpty(cur.name) &&
+                    cur.name.IndexOf("StagingHolder", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return false;
+                }
+
+                cur = cur.parent;
+            }
+
+            return true;
+        }
+
         private static Component FindFirstComponentByTypeName(string fullTypeName, Func<Component, bool> predicate = null)
         {
             Type t = FindLoadedType(fullTypeName);
@@ -7690,11 +7747,34 @@ namespace ValheimTrailerDirector.Staging
                 return null;
             }
 
-            UnityEngine.Object[] found = UnityEngine.Object.FindObjectsByType(t, FindObjectsSortMode.None);
             Component fallback = null;
-            for (int i = 0; i < found.Length; i++)
+
+            // Fast path: standard scene objects
+            UnityEngine.Object[] sceneFound = UnityEngine.Object.FindObjectsByType(t, FindObjectsSortMode.None);
+            for (int i = 0; i < sceneFound.Length; i++)
             {
-                if (found[i] is Component comp && comp != null && comp.gameObject != null && comp.gameObject.activeInHierarchy)
+                if (sceneFound[i] is Component comp && IsLiveSceneComponent(comp))
+                {
+                    if (fallback == null)
+                    {
+                        fallback = comp;
+                    }
+
+                    if (predicate == null || predicate(comp))
+                    {
+                        return comp;
+                    }
+                }
+            }
+
+            // CRITICAL: Zero-ZDO custom 3D models (LokiPedestal, PendulumAxeArch, DetectiveAstrolabe,
+            // DeckBallista, VikingSquareSail, BargeSteeringRudder, CirclingRaven) are tagged with
+            // HideFlags.HideAndDontSave, which Unity's FindObjectsByType skips! Resources.FindObjectsOfTypeAll
+            // locates every active runtime instance regardless of HideFlags.
+            UnityEngine.Object[] allFound = Resources.FindObjectsOfTypeAll(t);
+            for (int i = 0; i < allFound.Length; i++)
+            {
+                if (allFound[i] is Component comp && IsLiveSceneComponent(comp))
                 {
                     if (fallback == null)
                     {
@@ -7709,6 +7789,35 @@ namespace ValheimTrailerDirector.Staging
             }
 
             return fallback;
+        }
+
+        private static Transform FindActiveTransformByName(string nameToken, bool exactMatch = false)
+        {
+            if (string.IsNullOrEmpty(nameToken))
+            {
+                return null;
+            }
+
+            Transform[] all = Resources.FindObjectsOfTypeAll<Transform>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                Transform tf = all[i];
+                if (tf == null || tf.gameObject == null || !tf.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                bool matched = exactMatch
+                    ? string.Equals(tf.name, nameToken, StringComparison.OrdinalIgnoreCase)
+                    : tf.name.IndexOf(nameToken, StringComparison.OrdinalIgnoreCase) >= 0;
+
+                if (matched && IsLiveSceneComponent(tf))
+                {
+                    return tf;
+                }
+            }
+
+            return null;
         }
 
         private static float ReadFloatMember(object target, string memberName, float fallback = 0f)
@@ -7750,13 +7859,51 @@ namespace ValheimTrailerDirector.Staging
             HideTutorialRavens();
             FlushMessageHudToasts();
 
-            Component pedestalAnim = FindFirstComponentByTypeName(
-                "ValheimDeathrun.Arena.LokiPedestalVisualAnimator",
-                c =>
+            Component pedestalAnim = null;
+            float pedDeadline = Time.realtimeSinceStartup + 4.0f;
+            while (pedestalAnim == null && Time.realtimeSinceStartup < pedDeadline)
+            {
+                pedestalAnim = FindFirstComponentByTypeName(
+                    "ValheimDeathrun.Arena.LokiPedestalVisualAnimator",
+                    c =>
+                    {
+                        PropertyInfo pCmd = c.GetType().GetProperty("IsCommandPedestal", BindingFlags.Public | BindingFlags.Instance);
+                        return pCmd != null && pCmd.GetValue(c) is bool b && b;
+                    });
+
+                if (pedestalAnim == null)
                 {
-                    PropertyInfo pCmd = c.GetType().GetProperty("IsCommandPedestal", BindingFlags.Public | BindingFlags.Instance);
-                    return pCmd != null && pCmd.GetValue(c) is bool b && b;
-                });
+                    Type animType = FindLoadedType("ValheimDeathrun.Arena.LokiPedestalVisualAnimator");
+                    FieldInfo listFi = animType?.GetField("ActiveAnimators", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+                    if (listFi?.GetValue(null) is IList activeList)
+                    {
+                        Component fallbackPed = null;
+                        for (int i = 0; i < activeList.Count; i++)
+                        {
+                            if (activeList[i] is Component comp && IsLiveSceneComponent(comp))
+                            {
+                                if (fallbackPed == null) fallbackPed = comp;
+                                PropertyInfo pCmd = comp.GetType().GetProperty("IsCommandPedestal", BindingFlags.Public | BindingFlags.Instance);
+                                if (pCmd != null && pCmd.GetValue(comp) is bool isCmd && isCmd)
+                                {
+                                    pedestalAnim = comp;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (pedestalAnim == null)
+                        {
+                            pedestalAnim = fallbackPed;
+                        }
+                    }
+                }
+
+                if (pedestalAnim == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.20f);
+                }
+            }
 
             if (pedestalAnim == null)
             {
@@ -7790,7 +7937,7 @@ namespace ValheimTrailerDirector.Staging
             float angleA = ReadFloatMember(pedestalAnim, "CurrentLeverAngleDeg", 0f);
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
 
-            // Trigger real lever throw on LokiPedestalVisualAnimator (short 0.45s command hold so +0.65s shows unmistakable recovery!)
+            // Trigger real lever throw on LokiPedestalVisualAnimator (short 0.45s command hold so +0.78s shows unmistakable recovery!)
             MethodInfo triggerMi = pedestalAnim.GetType().GetMethod("TriggerThrow", BindingFlags.Public | BindingFlags.Instance);
             if (triggerMi != null)
             {
@@ -7807,13 +7954,13 @@ namespace ValheimTrailerDirector.Staging
 
             try { Player.m_localPlayer?.m_zanim?.SetTrigger("interact"); } catch { }
 
-            // Frame B: Peak mid-throw (-68 deg slam + emerald/gold surge)
-            yield return new WaitForSecondsRealtime(0.18f);
+            // Frame B (+0.13s): Right at Peak Slam (-68 deg) + emerald/gold surge
+            yield return new WaitForSecondsRealtime(0.13f);
             float angleB = ReadFloatMember(pedestalAnim, "CurrentLeverAngleDeg", 0f);
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
-            // Frame C: Recovery (+0.65s total)
-            yield return new WaitForSecondsRealtime(0.47f);
+            // Frame C (+0.78s total): Clear recovery past 0.45s hold (~ -22 deg)
+            yield return new WaitForSecondsRealtime(0.65f);
             float angleC = ReadFloatMember(pedestalAnim, "CurrentLeverAngleDeg", 0f);
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
 
@@ -7833,7 +7980,17 @@ namespace ValheimTrailerDirector.Staging
             HideTutorialRavens();
             FlushMessageHudToasts();
 
-            Component pendulumAnim = FindFirstComponentByTypeName("ValheimDeathrun.Arena.PendulumAxeSwingAnimator");
+            Component pendulumAnim = null;
+            float pendDeadline = Time.realtimeSinceStartup + 4.0f;
+            while (pendulumAnim == null && Time.realtimeSinceStartup < pendDeadline)
+            {
+                pendulumAnim = FindFirstComponentByTypeName("ValheimDeathrun.Arena.PendulumAxeSwingAnimator");
+                if (pendulumAnim == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.20f);
+                }
+            }
+
             if (pendulumAnim == null)
             {
                 throw new InvalidOperationException("No active PendulumAxeSwingAnimator found on BifrostRun.");
@@ -7843,23 +8000,23 @@ namespace ValheimTrailerDirector.Staging
             FieldInfo pivotFi = pendulumAnim.GetType().GetField("_swingPivot", BindingFlags.NonPublic | BindingFlags.Instance);
             Transform swingPivot = pivotFi != null ? pivotFi.GetValue(pendulumAnim) as Transform : null;
 
-            // Place camera cleanly along the viaduct facing straight through the pendulum arch
+            // Place camera cleanly along the viaduct facing straight through the 1.25x-scaled pendulum arch
             Vector3 archFwd = archTf.forward;
             archFwd.y = 0f;
             if (archFwd.sqrMagnitude < 0.001f) archFwd = Vector3.forward;
             archFwd.Normalize();
 
-            Vector3 camPos = archTf.position - archFwd * 6.4f + Vector3.up * 2.55f;
-            Vector3 lookTarget = archTf.position + Vector3.up * 2.05f;
+            Vector3 camPos = archTf.position - archFwd * 6.8f + Vector3.up * 2.55f;
+            Vector3 lookTarget = archTf.position + Vector3.up * 2.45f;
             CinemaCameraRig.SuppressAllHuds = true;
-            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 48f, 48f, 5.0f);
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 48f, 48f, 6.0f);
             yield return SettleAnimCameraFrames(4);
 
-            // Synchronize PhaseOffset so t=0 starts at left arc (-25 deg), +0.35s sweeps dead center (0 deg), +0.70s hits right arc (+25 deg)
+            // Synchronize PhaseOffset so t=0 hits full Left Peak (-36 deg), +0.73s sweeps dead center (0 deg), +1.46s hits full Right Peak (+36 deg)!
             PropertyInfo phaseProp = pendulumAnim.GetType().GetProperty("PhaseOffset", BindingFlags.Public | BindingFlags.Instance);
             if (phaseProp != null && phaseProp.CanWrite)
             {
-                float targetStartPhase = -0.7525f;
+                float targetStartPhase = -Mathf.PI * 0.5f;
                 phaseProp.SetValue(pendulumAnim, targetStartPhase - (Time.time * 2.15f));
                 yield return null;
             }
@@ -7867,11 +8024,11 @@ namespace ValheimTrailerDirector.Staging
             float degA = swingPivot != null ? NormalizeSignedAngleDeg(swingPivot.localEulerAngles.z) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
 
-            yield return new WaitForSecondsRealtime(0.35f);
+            yield return new WaitForSecondsRealtime(0.73f);
             float degB = swingPivot != null ? NormalizeSignedAngleDeg(swingPivot.localEulerAngles.z) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
-            yield return new WaitForSecondsRealtime(0.35f);
+            yield return new WaitForSecondsRealtime(0.73f);
             float degC = swingPivot != null ? NormalizeSignedAngleDeg(swingPivot.localEulerAngles.z) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
 
@@ -8111,45 +8268,60 @@ namespace ValheimTrailerDirector.Staging
 
             HidePropHuntPortalsNear(inHall ? hallOrigin : GetLocalPlayerCenter(), 50f);
 
-            // Inspect live GuessWhoNpcController.ClientNpcs + CachedClientBenches to frame 3-4 villagers right by benches
-            List<Transform> npcRoots = new List<Transform>(24);
-            List<Vector3> benches = new List<Vector3>(16);
+            // Poll live GuessWhoNpcController.ClientNpcs (Root is a PROPERTY, not a field!) + CachedClientBenches
+            List<Transform> npcRoots = new List<Transform>(32);
+            List<Vector3> benches = new List<Vector3>(32);
             Type gwType = FindLoadedType("ValheimPropHunt.Match.GuessWhoNpcController");
-            if (gwType != null)
+            float npcDeadline = Time.realtimeSinceStartup + 4.5f;
+            while (Time.realtimeSinceStartup < npcDeadline)
             {
-                FieldInfo npcsFi = gwType.GetField("ClientNpcs", BindingFlags.NonPublic | BindingFlags.Static);
-                if (npcsFi != null && npcsFi.GetValue(null) is IDictionary dict)
+                npcRoots.Clear();
+                benches.Clear();
+                if (gwType != null)
                 {
-                    foreach (DictionaryEntry de in dict)
+                    FieldInfo npcsFi = gwType.GetField("ClientNpcs", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (npcsFi != null && npcsFi.GetValue(null) is IDictionary dict)
                     {
-                        object vis = de.Value;
-                        if (vis == null) continue;
-                        FieldInfo rootFi = vis.GetType().GetField("Root", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                        if (rootFi != null && rootFi.GetValue(vis) is GameObject go && go != null && go.activeInHierarchy)
+                        foreach (DictionaryEntry de in dict)
                         {
-                            npcRoots.Add(go.transform);
+                            object vis = de.Value;
+                            if (vis == null) continue;
+                            Type vt = vis.GetType();
+                            GameObject go = vt.GetProperty("Root", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(vis) as GameObject
+                                ?? vt.GetField("Root", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(vis) as GameObject;
+                            if (go != null && go.activeInHierarchy)
+                            {
+                                npcRoots.Add(go.transform);
+                            }
+                        }
+                    }
+
+                    FieldInfo benchFi = gwType.GetField("CachedClientBenches", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (benchFi != null && benchFi.GetValue(null) is IList benchList)
+                    {
+                        for (int i = 0; i < benchList.Count; i++)
+                        {
+                            if (benchList[i] is Vector3 bp)
+                            {
+                                benches.Add(bp);
+                            }
                         }
                     }
                 }
 
-                FieldInfo benchFi = gwType.GetField("CachedClientBenches", BindingFlags.NonPublic | BindingFlags.Static);
-                if (benchFi != null && benchFi.GetValue(null) is IList benchList)
+                if (npcRoots.Count >= 6)
                 {
-                    for (int i = 0; i < benchList.Count; i++)
-                    {
-                        if (benchList[i] is Vector3 bp)
-                        {
-                            benches.Add(bp);
-                        }
-                    }
+                    break;
                 }
+
+                yield return new WaitForSecondsRealtime(0.25f);
             }
 
             Vector3 focusPoint = inHall
                 ? new Vector3(hallOrigin.x + 1.5f, hallFloorY + 1.25f, hallOrigin.z)
                 : GetLocalPlayerCenter() + Vector3.up * 1.2f;
 
-            // Choose the bench (or NPC centroid) with the richest cluster of 3-4 nearby crowd villagers
+            // Choose the bench with the richest cluster of nearby crowd villagers inside VikingGreatHall
             if (benches.Count > 0 && npcRoots.Count > 0)
             {
                 int bestCount = -1;
@@ -8159,7 +8331,7 @@ namespace ValheimTrailerDirector.Staging
                     int near = 0;
                     for (int n = 0; n < npcRoots.Count; n++)
                     {
-                        if ((npcRoots[n].position - benches[b]).sqrMagnitude <= 36f)
+                        if ((npcRoots[n].position - benches[b]).sqrMagnitude <= 42.25f) // <= 6.5m
                         {
                             near++;
                         }
@@ -8177,7 +8349,7 @@ namespace ValheimTrailerDirector.Staging
             else if (npcRoots.Count > 0)
             {
                 Vector3 avg = Vector3.zero;
-                int count = Mathf.Min(npcRoots.Count, 6);
+                int count = Mathf.Min(npcRoots.Count, 8);
                 for (int i = 0; i < count; i++)
                 {
                     avg += npcRoots[i].position;
@@ -8186,20 +8358,42 @@ namespace ValheimTrailerDirector.Staging
                 focusPoint = (avg / count) + Vector3.up * 1.15f;
             }
 
-            Vector3 camDir = inHall ? (hallOrigin - focusPoint) : -GetLocalPlayerForward();
-            camDir.y = 0f;
-            if (camDir.sqrMagnitude < 0.05f) camDir = new Vector3(-1f, 0f, 0.25f);
-            camDir.Normalize();
+            // Place elevated interior nave camera cleanly inside VikingGreatHall bounds so walls/pillars never block view
+            Vector3 camPos;
+            if (inHall)
+            {
+                Vector3 toCenter = hallOrigin - focusPoint;
+                toCenter.y = 0f;
+                if (toCenter.sqrMagnitude < 0.25f) toCenter = new Vector3(-1f, 0f, 0.25f);
+                toCenter.Normalize();
+                Vector3 rawCam = focusPoint + toCenter * 6.0f + Vector3.up * 1.65f;
+                camPos = new Vector3(
+                    Mathf.Clamp(rawCam.x, hallOrigin.x - 10.5f, hallOrigin.x + 10.5f),
+                    hallFloorY + 2.85f,
+                    Mathf.Clamp(rawCam.z, hallOrigin.z - 6.8f, hallOrigin.z + 6.8f));
+            }
+            else
+            {
+                Vector3 camDir = -GetLocalPlayerForward();
+                camDir.y = 0f;
+                if (camDir.sqrMagnitude < 0.05f) camDir = new Vector3(-1f, 0f, 0.25f);
+                camDir.Normalize();
+                camPos = focusPoint + camDir * 5.6f + Vector3.up * 1.45f;
+            }
 
-            Vector3 camPos = focusPoint + camDir * 5.6f + Vector3.up * 1.45f;
             // Tuck local hero behind camera so the crowd villagers are unobstructed
             if (Player.m_localPlayer != null)
             {
-                PlaceLocalPlayerDirectly(camPos + camDir * 2.5f + Vector3.down * 2.4f, Quaternion.identity);
+                Vector3 behindDir = camPos - focusPoint;
+                behindDir.y = 0f;
+                behindDir = behindDir.sqrMagnitude > 0.01f ? behindDir.normalized : Vector3.left;
+                Vector3 heroBack = camPos + behindDir * 2.2f;
+                heroBack.y = inHall ? (hallFloorY + 0.12f) : (camPos.y - 2.2f);
+                PlaceLocalPlayerDirectly(heroBack, Quaternion.identity);
             }
 
             CinemaCameraRig.SuppressAllHuds = true;
-            CinemaCameraRig.SetStaticLookShot(camPos, () => focusPoint, 54f, 54f, 5.0f);
+            CinemaCameraRig.SetStaticLookShot(camPos, () => focusPoint, 58f, 58f, 6.0f);
             yield return SettleAnimCameraFrames(4);
 
             Vector3[] posA = new Vector3[npcRoots.Count];
@@ -8211,12 +8405,12 @@ namespace ValheimTrailerDirector.Staging
             // Frame A (t=0)
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
 
-            // Frame B (+0.35s)
-            yield return new WaitForSecondsRealtime(0.35f);
+            // Frame B (+0.45s)
+            yield return new WaitForSecondsRealtime(0.45f);
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
-            // Frame C (+0.75s total)
-            yield return new WaitForSecondsRealtime(0.40f);
+            // Frame C (+0.95s total)
+            yield return new WaitForSecondsRealtime(0.50f);
             float maxMove = 0f;
             int movedCount = 0;
             for (int i = 0; i < npcRoots.Count; i++)
@@ -8246,7 +8440,17 @@ namespace ValheimTrailerDirector.Staging
             HideTutorialRavens();
             FlushMessageHudToasts();
 
-            Component astroAnim = FindFirstComponentByTypeName("ValheimTTT.Arena.TttAstrolabeAnimator");
+            Component astroAnim = null;
+            float astroDeadline = Time.realtimeSinceStartup + 4.0f;
+            while (astroAnim == null && Time.realtimeSinceStartup < astroDeadline)
+            {
+                astroAnim = FindFirstComponentByTypeName("ValheimTTT.Arena.TttAstrolabeAnimator");
+                if (astroAnim == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.20f);
+                }
+            }
+
             if (astroAnim == null)
             {
                 throw new InvalidOperationException("No active TttAstrolabeAnimator found on FjordKeep.");
@@ -8272,24 +8476,35 @@ namespace ValheimTrailerDirector.Staging
 
             yield return new WaitForSecondsRealtime(0.20f);
 
-            // Frame close-up capturing BOTH the brass celestial rotor AND the circling crime-scene raven above!
-            Vector3 camPos = astroFloor + new Vector3(3.15f, 2.15f, -2.55f);
-            Vector3 lookTarget = astroFloor + Vector3.up * 1.45f;
+            // Frame capturing BOTH the spinning brass celestial rotor AND the flapping crime-scene raven overhead!
+            Vector3 camPos = astroFloor + new Vector3(4.25f, 2.28f, -3.45f);
+            Vector3 lookTarget = astroFloor + Vector3.up * 1.68f;
             if (Player.m_localPlayer != null)
             {
                 PlaceLocalPlayerDirectly(camPos + new Vector3(2.8f, -1.6f, -2.2f), Quaternion.identity);
             }
 
             CinemaCameraRig.SuppressAllHuds = true;
-            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 48f, 48f, 5.0f);
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 50f, 50f, 6.0f);
             yield return SettleAnimCameraFrames(4);
 
-            // Locate circling raven transform for diagnostics
-            Transform ravenTf = null;
-            GameObject ravenGo = GameObject.Find("TTT_CrimeScene_CirclingRaven");
-            if (ravenGo != null)
+            // Locate circling raven via Resources-backed search (HideFlags.HideAndDontSave hides it from GameObject.Find!)
+            Component ravenOrbit = FindFirstComponentByTypeName("ValheimTTT.Combat.CrimeSceneRavenOrbitBehaviour");
+            Transform ravenTf = ravenOrbit != null
+                ? ravenOrbit.transform
+                : FindActiveTransformByName("TTT_CrimeScene_CirclingRaven", exactMatch: true);
+
+            // Align raven orbit phase so it sweeps cleanly across the upper background sky behind/above the Astrolabe!
+            if (ravenOrbit != null)
             {
-                ravenTf = ravenGo.transform;
+                FieldInfo phaseFi = ravenOrbit.GetType().GetField("_phase", BindingFlags.NonPublic | BindingFlags.Instance);
+                FieldInfo speedFi = ravenOrbit.GetType().GetField("_angularSpeedRad", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (phaseFi != null)
+                {
+                    float speed = speedFi != null && speedFi.GetValue(ravenOrbit) is float s ? s : 0.72f;
+                    phaseFi.SetValue(ravenOrbit, 1.65f - (Time.time * speed));
+                    yield return null;
+                }
             }
 
             // Trigger celestial spin surge (140 deg/s + cyan emission flare) right before Frame A -> B -> C!
@@ -8300,12 +8515,12 @@ namespace ValheimTrailerDirector.Staging
             Vector3 ravenA = ravenTf != null ? ravenTf.position : Vector3.zero;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
 
-            yield return new WaitForSecondsRealtime(0.25f);
+            yield return new WaitForSecondsRealtime(0.30f);
             float yawB = ReadFloatMember(astroAnim, "_yawDegrees", 0f);
             Vector3 ravenB = ravenTf != null ? ravenTf.position : Vector3.zero;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
-            yield return new WaitForSecondsRealtime(0.30f);
+            yield return new WaitForSecondsRealtime(0.35f);
             float yawC = ReadFloatMember(astroAnim, "_yawDegrees", 0f);
             Vector3 ravenC = ravenTf != null ? ravenTf.position : Vector3.zero;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
@@ -8478,7 +8693,39 @@ namespace ValheimTrailerDirector.Staging
             HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
             ClearStrayShipSplashesNear(GetLocalShipOrPlayerCenter(), 45f);
 
-            Component ballistaAnim = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodDeckBallistaAnimator");
+            Component ballistaAnim = null;
+            float balDeadline = Time.realtimeSinceStartup + 3.5f;
+            while (ballistaAnim == null && Time.realtimeSinceStartup < balDeadline)
+            {
+                ballistaAnim = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodDeckBallistaAnimator");
+                if (ballistaAnim == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.20f);
+                }
+            }
+
+            // Fallback safety net: if the Longship exists but turret mount RPC raced, attach the real deck ballista directly
+            if (ballistaAnim == null)
+            {
+                Ship fallbackShip = Player.m_localPlayer != null ? Player.m_localPlayer.GetStandingOnShip() : null;
+                if (fallbackShip == null)
+                {
+                    Ship[] ships = UnityEngine.Object.FindObjectsByType<Ship>(FindObjectsSortMode.None);
+                    if (ships.Length > 0) fallbackShip = ships[0];
+                }
+
+                Type fcmbType = FindLoadedType("ValheimFlood.Combat.FloodCustomModelBuilder");
+                Type scEnum = FindLoadedType("ValheimFlood.Core.FloodShipClass");
+                MethodInfo ensureBalMi = fcmbType?.GetMethod("EnsureDeckBallistaMountedOnShip", BindingFlags.Public | BindingFlags.Static);
+                if (fallbackShip != null && ensureBalMi != null && scEnum != null)
+                {
+                    object longshipEnum = Enum.Parse(scEnum, "Longship");
+                    ensureBalMi.Invoke(null, new object[] { fallbackShip, longshipEnum });
+                    yield return null;
+                    ballistaAnim = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodDeckBallistaAnimator");
+                }
+            }
+
             if (ballistaAnim == null)
             {
                 throw new InvalidOperationException("No active FloodDeckBallistaAnimator found on Longship.");
@@ -8487,25 +8734,30 @@ namespace ValheimTrailerDirector.Staging
             Transform balTf = ballistaAnim.transform;
             FieldInfo carriageFi = ballistaAnim.GetType().GetField("_carriage", BindingFlags.NonPublic | BindingFlags.Instance);
             Transform carriageTf = carriageFi != null ? carriageFi.GetValue(ballistaAnim) as Transform : null;
+            FieldInfo restFi = ballistaAnim.GetType().GetField("_carriageRestLocalPos", BindingFlags.NonPublic | BindingFlags.Instance);
+            Vector3 restLocalPos = restFi != null && restFi.GetValue(ballistaAnim) is Vector3 rp
+                ? rp
+                : (carriageTf != null ? carriageTf.localPosition : new Vector3(0f, 0.64f, 0f));
 
             // Keep camera wave-locked onto the ballista foredeck mount via SetFollowShot (zero sway!)
             Vector3 balRight = balTf.right;
             Vector3 balFwd = balTf.forward;
-            Vector3 camOffset = (-balFwd * 2.85f) + (balRight * 2.35f) + (Vector3.up * 1.45f);
+            Vector3 camOffset = (-balFwd * 3.10f) + (balRight * 2.45f) + (Vector3.up * 1.55f);
 
             CinemaCameraRig.SuppressAllHuds = true;
             CinemaCameraRig.SetFollowShot(
-                () => balTf != null ? balTf.position : GetLocalShipOrPlayerCenter(),
+                () => balTf != null ? (balTf.position + balTf.forward * 0.85f) : GetLocalShipOrPlayerCenter(),
                 camOffset,
                 camOffset,
                 6.0f,
-                fov: 44f,
+                fov: 48f,
                 lookHeightOffset: 0.42f,
                 swayAmplitude: 0f);
             yield return SettleAnimCameraFrames(5);
 
             // Frame A: Ballista ready
             float zA = carriageTf != null ? carriageTf.localPosition.z : 0f;
+            float kickA = carriageTf != null ? Vector3.Distance(carriageTf.localPosition, restLocalPos) : 0f;
             float yawA = carriageTf != null ? NormalizeSignedAngleDeg(carriageTf.localEulerAngles.y) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
 
@@ -8520,19 +8772,21 @@ namespace ValheimTrailerDirector.Staging
 
             fireMi.Invoke(ballistaAnim, new object[] { targetWorldPos, 3.2f });
 
-            // Frame B (+0.15s): Mid-recoil kickback + harpoon bolt tracer in flight
-            yield return new WaitForSecondsRealtime(0.15f);
+            // Frame B (+0.06s): Peak mid-recoil kickback (~0.125m) + harpoon bolt tracer ~4m off muzzle right in frame!
+            yield return new WaitForSecondsRealtime(0.06f);
             float zB = carriageTf != null ? carriageTf.localPosition.z : 0f;
+            float kickB = carriageTf != null ? Vector3.Distance(carriageTf.localPosition, restLocalPos) : 0f;
             float yawB = carriageTf != null ? NormalizeSignedAngleDeg(carriageTf.localEulerAngles.y) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
-            // Frame C (+0.55s total): Recoil settled + yaw tracking recovery
-            yield return new WaitForSecondsRealtime(0.40f);
+            // Frame C (+0.55s total): Recoil settled back to rest + yaw tracking recovery
+            yield return new WaitForSecondsRealtime(0.49f);
             float zC = carriageTf != null ? carriageTf.localPosition.z : 0f;
+            float kickC = carriageTf != null ? Vector3.Distance(carriageTf.localPosition, restLocalPos) : 0f;
             float yawC = carriageTf != null ? NormalizeSignedAngleDeg(carriageTf.localEulerAngles.y) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
 
-            entry.Diagnostics = $"carriageZ=({zA:F3} -> {zB:F3} -> {zC:F3}) yaw=({yawA:F1} -> {yawB:F1} -> {yawC:F1})";
+            entry.Diagnostics = $"carriageZ=({zA:F3} -> {zB:F3} -> {zC:F3}) recoilM=({kickA:F3} -> {kickB:F3} -> {kickC:F3}) yaw=({yawA:F1} -> {yawB:F1} -> {yawC:F1})";
         }
 
         // -------------------------------------------------------------------------
@@ -8559,9 +8813,25 @@ namespace ValheimTrailerDirector.Staging
             TrySeatLocalPlayerOnNearestShip(isLongship: false);
             HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
 
-            Component rudderComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodBargeRudderBehaviour");
-            Component sailComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodSailWindAnimator");
+            Component rudderComp = null;
+            Component sailComp = null;
+            float bargeDeadline = Time.realtimeSinceStartup + 3.5f;
+            while ((rudderComp == null || sailComp == null) && Time.realtimeSinceStartup < bargeDeadline)
+            {
+                if (rudderComp == null) rudderComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodBargeRudderBehaviour");
+                if (sailComp == null) sailComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodSailWindAnimator");
+                if (rudderComp == null || sailComp == null)
+                {
+                    yield return new WaitForSecondsRealtime(0.20f);
+                }
+            }
+
             Ship ship = rudderComp != null ? rudderComp.GetComponentInParent<Ship>() : null;
+            if (ship == null && sailComp != null)
+            {
+                ship = sailComp.GetComponentInParent<Ship>();
+            }
+
             if (ship == null && Player.m_localPlayer != null)
             {
                 ship = Player.m_localPlayer.GetStandingOnShip();
@@ -8578,12 +8848,42 @@ namespace ValheimTrailerDirector.Staging
                 throw new InvalidOperationException("No Flood barge Ship found.");
             }
 
-            // Unfurl sail (Half speed) & sweep steering oar port (-0.90) before Frame A
-            ship.m_speed = Ship.Speed.Half;
-            ship.m_rudderValue = -0.90f;
+            // Fallback safety net: mount custom barge hull + square sail directly if RPC raced
+            if (rudderComp == null || sailComp == null)
+            {
+                Type fcmbType = FindLoadedType("ValheimFlood.Combat.FloodCustomModelBuilder");
+                if (fcmbType != null)
+                {
+                    if (rudderComp == null)
+                    {
+                        fcmbType.GetMethod("EnsureVikingBargeHullMountedOnShip", BindingFlags.Public | BindingFlags.Static)
+                            ?.Invoke(null, new object[] { ship });
+                    }
+
+                    if (sailComp == null)
+                    {
+                        fcmbType.GetMethod("EnsureVikingSquareSailMountedOnShip", BindingFlags.Public | BindingFlags.Static)
+                            ?.Invoke(null, new object[] { ship });
+                    }
+
+                    yield return null;
+                    if (rudderComp == null) rudderComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodBargeRudderBehaviour");
+                    if (sailComp == null) sailComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodSailWindAnimator");
+                }
+            }
 
             // Stand local Viking right on the aft deck beside the steering oar & under the square sail
             Player local = Player.m_localPlayer;
+            void KeepVikingOnSternDeck()
+            {
+                if (local == null || ship == null) return;
+                Vector3 sternDeck = ship.transform.TransformPoint(new Vector3(0.45f, 0.72f, -1.65f));
+                if ((local.transform.position - sternDeck).sqrMagnitude > 0.12f)
+                {
+                    PlaceLocalPlayerDirectly(sternDeck, ship.transform.rotation * Quaternion.Euler(0f, 180f, 0f));
+                }
+            }
+
             if (local != null)
             {
                 Vector3 sternDeck = ship.transform.TransformPoint(new Vector3(0.45f, 0.72f, -1.65f));
@@ -8604,16 +8904,34 @@ namespace ValheimTrailerDirector.Staging
                 fov: 50f,
                 lookHeightOffset: 1.35f,
                 swayAmplitude: 0f);
-            yield return new WaitForSecondsRealtime(0.35f);
-            yield return SettleAnimCameraFrames(4);
 
-            // Frame A: Port steering oar, unfurled billowing square sail, standing Viking
+            // Continuously hold Ship.Speed.Stop + port rudder (-0.95) every frame so Ship.FixedUpdate()
+            // cannot decay m_rudderValue back to 0 before Frame A!
+            float portEnd = Time.realtimeSinceStartup + 0.45f;
+            while (Time.realtimeSinceStartup < portEnd)
+            {
+                ship.m_speed = Ship.Speed.Stop;
+                ship.m_rudderValue = -0.95f;
+                KeepVikingOnSternDeck();
+                yield return null;
+            }
+
+            SuppressCameraMotionBlurAndDof();
+            for (int f = 0; f < 3; f++)
+            {
+                ship.m_speed = Ship.Speed.Stop;
+                ship.m_rudderValue = -0.95f;
+                KeepVikingOnSternDeck();
+                yield return null;
+            }
+
+            // Frame A (t=0): Hard port steering oar (~ -25 deg), gentle idle-breeze square sail, standing Viking
             float oarA = rudderComp != null ? NormalizeSignedAngleDeg(rudderComp.transform.localEulerAngles.y) : 0f;
             float sailZA = sailComp != null ? sailComp.transform.localScale.z : 1f;
+            float yardA = sailComp != null ? NormalizeSignedAngleDeg(sailComp.transform.localEulerAngles.y) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
 
-            // Sweep steering oar hard starboard (+0.95) & trigger [P] kneeling hammer deck plank repair + repair spark VFX!
-            ship.m_rudderValue = 0.95f;
+            // Switch to Full sailing wind billow + sweep oar through center (+0.15) & trigger [P] kneeling hammer repair sparks!
             Type floodFsmType = FindLoadedType("ValheimFlood.Match.FloodStateMachine");
             Type floodVfxType = FindLoadedType("ValheimFlood.Audio.FloodSpatialAudioVfx");
             MethodInfo repairTickMi = floodVfxType?.GetMethod("PlayPlankRepairTick", BindingFlags.Public | BindingFlags.Static);
@@ -8627,23 +8945,49 @@ namespace ValheimTrailerDirector.Staging
                 repairTickMi?.Invoke(null, new object[] { local.transform.position, false });
             }
 
-            // Frame B (+0.30s): Oar sweeping starboard + sail billowing + Viking kneeling hammer swing & sparks
-            yield return new WaitForSecondsRealtime(0.30f);
+            // Frame B (+0.30s): Continuously hold Full sail + center-sweep rudder (+0.15)
+            float midEnd = Time.realtimeSinceStartup + 0.30f;
+            while (Time.realtimeSinceStartup < midEnd)
+            {
+                ship.m_speed = Ship.Speed.Full;
+                ship.m_rudderValue = 0.15f;
+                KeepVikingOnSternDeck();
+                yield return null;
+            }
+
             float oarB = rudderComp != null ? NormalizeSignedAngleDeg(rudderComp.transform.localEulerAngles.y) : 0f;
             float sailZB = sailComp != null ? sailComp.transform.localScale.z : 1f;
+            float yardB = sailComp != null ? NormalizeSignedAngleDeg(sailComp.transform.localEulerAngles.y) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
-            // Frame C (+0.70s total): Full starboard oar + follow-through repair completion burst
-            yield return new WaitForSecondsRealtime(0.30f);
+            // Frame C (+0.70s total): Hold Full sail + full starboard rudder (+0.98) + repair completion burst!
+            float burstTime = Time.realtimeSinceStartup + 0.30f;
+            while (Time.realtimeSinceStartup < burstTime)
+            {
+                ship.m_speed = Ship.Speed.Full;
+                ship.m_rudderValue = 0.98f;
+                KeepVikingOnSternDeck();
+                yield return null;
+            }
+
             if (local != null)
             {
                 try { local.m_zanim?.SetTrigger("swing_hammer"); } catch { }
                 repairTickMi?.Invoke(null, new object[] { local.transform.position, true });
             }
 
-            yield return new WaitForSecondsRealtime(0.10f);
+            float endTime = Time.realtimeSinceStartup + 0.10f;
+            while (Time.realtimeSinceStartup < endTime)
+            {
+                ship.m_speed = Ship.Speed.Full;
+                ship.m_rudderValue = 0.98f;
+                KeepVikingOnSternDeck();
+                yield return null;
+            }
+
             float oarC = rudderComp != null ? NormalizeSignedAngleDeg(rudderComp.transform.localEulerAngles.y) : 0f;
             float sailZC = sailComp != null ? sailComp.transform.localScale.z : 1f;
+            float yardC = sailComp != null ? NormalizeSignedAngleDeg(sailComp.transform.localEulerAngles.y) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
 
             if (local != null)
@@ -8651,7 +8995,7 @@ namespace ValheimTrailerDirector.Staging
                 try { local.SetCrouch(false); } catch { }
             }
 
-            entry.Diagnostics = $"oarDeg=({oarA:F1} -> {oarB:F1} -> {oarC:F1}) sailBillowZ=({sailZA:F3} -> {sailZB:F3} -> {sailZC:F3})";
+            entry.Diagnostics = $"rudderFound={rudderComp != null} sailFound={sailComp != null} oarDeg=({oarA:F1} -> {oarB:F1} -> {oarC:F1}) sailBillowZ=({sailZA:F3} -> {sailZB:F3} -> {sailZC:F3}) yardYaw=({yardA:F1} -> {yardB:F1} -> {yardC:F1})";
         }
 
         // -------------------------------------------------------------------------
@@ -8747,16 +9091,16 @@ namespace ValheimTrailerDirector.Staging
 
             // Frame B (+0.55s): Heeled/listing with splash spray
             yield return new WaitForSecondsRealtime(0.55f);
-            GameObject sinkObj = GameObject.Find("ValheimFlood_ShipCapsizeSink");
-            float yB = sinkObj != null ? sinkObj.transform.position.y : bargePos.y;
-            float rollB = sinkObj != null ? NormalizeSignedAngleDeg(sinkObj.transform.eulerAngles.z) : 0f;
+            Transform sinkTf = FindActiveTransformByName("ValheimFlood_ShipCapsizeSink", exactMatch: true);
+            float yB = sinkTf != null ? sinkTf.position.y : bargePos.y;
+            float rollB = sinkTf != null ? NormalizeSignedAngleDeg(sinkTf.eulerAngles.z) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
 
             // Frame C (+1.25s total): Deeply heeled & plunging under the waves!
             yield return new WaitForSecondsRealtime(0.70f);
-            float yC = sinkObj != null ? sinkObj.transform.position.y : (bargePos.y - 2.0f);
-            float rollC = sinkObj != null ? NormalizeSignedAngleDeg(sinkObj.transform.eulerAngles.z) : 0f;
-            float pitchC = sinkObj != null ? NormalizeSignedAngleDeg(sinkObj.transform.eulerAngles.x) : 0f;
+            float yC = sinkTf != null ? sinkTf.position.y : (bargePos.y - 2.0f);
+            float rollC = sinkTf != null ? NormalizeSignedAngleDeg(sinkTf.eulerAngles.z) : 0f;
+            float pitchC = sinkTf != null ? NormalizeSignedAngleDeg(sinkTf.eulerAngles.x) : 0f;
             yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
 
             entry.Diagnostics = $"sinkY=({bargePos.y:F2} -> {yB:F2} -> {yC:F2}) roll=({rollB:F1} -> {rollC:F1}) pitchC={pitchC:F1}";

@@ -48,7 +48,7 @@
     - Audit and fix every floating/sunken/clipped piece, unfueled hearth/brazier, blocked doorway, or over-bright point-light hotspot across all 36 arenas.
     - Add automated xUnit blueprint grounding, doorway clearance, and biome prefab diversity tests across all 4 gameplay mods; build (`0` warnings/errors), test (`100%` pass), and commit locally.
 
-- [ ] **M3 — Deep AI, Guess Who Crowd & PvE Swarm 1,000-Tick Behavioral Stress & Edge-Case Hardening**
+- [x] **M3 — Deep AI, Guess Who Crowd & PvE Swarm 1,000-Tick Behavioral Stress & Edge-Case Hardening** (**`5,741 / 5,741`** tests [+241 new stress tests across all 16 submodes], `0` warn/`0` err, `4/4` coexistence, pushed to `origin main`)
   - Fan out 4 parallel AI/Swarm hardening subagents + deterministic 1,000-tick multi-round simulation tests across all 16 submodes (`Standard`, `GuessWho`, `Infection`, `PropRoulette`, `TagSwap`, `ClassicTtt`, `JackalHunt`, `DraugrValkyriePact`, `ClassicFlood`, `TeamFlood`, `DrakkarWars`, `RagnarokArmada` Waves 1–5, `LokisGauntlet`, `DraugrSiege` Waves 1–4, `RunicSpleef`, `HotPotato`):
     - **Prop Hunt / Guess Who**: `< 0.5%` bot stuck/unwedge rate, zero Guess Who crowd tells (cape/footstep/collision/speed/turn/sit/hop parity), smart non-X-ray AI Hunter mezzanine sweeps & real-prop checks, wall-tucked hoverable AI Hider props.
     - **TTT**: Zero-RDM suspicion accuracy across 1,000-tick rounds, smooth Draugr Thrall & combat bot waypoint-graph doorway/stair routing (zero wall-clip, zero void walk-off on `DrakkarSkyFleet`), active Detective Diviner/Tester/DNA play.

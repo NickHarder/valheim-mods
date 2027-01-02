@@ -80,8 +80,9 @@ namespace ValheimTrailerDirector.Camera
         private static float _savedVanillaFov = 65f;
 
         // Saved HUD states for clean restoration
-        private static bool _hasSavedUserHidden;
-        private static bool _savedUserHidden;
+        private static bool _hasSavedMessageHudAlpha;
+        private static float _savedMessageHudAlpha = 1f;
+        private static CanvasGroup _savedMessageHudCanvasGroup;
         private static bool _hasSavedHudRootActive;
         private static bool _savedHudRootActive;
         private static bool _hasSavedEnemyHudActive;
@@ -668,20 +669,13 @@ namespace ValheimTrailerDirector.Camera
 
         private static void ApplyHudSuppression(bool forceCanvasSweep)
         {
+            // Never toggle Hud.m_userHidden = true here: Valheim 1.0.32's MessageHud.Update()
+            // invokes MessageHud.HideAll() every frame when m_userHidden is true, triggering a
+            // vanilla ArgumentOutOfRangeException spam loop when messages are queued.
+            // Hiding m_rootObject + MessageHud CanvasGroup alpha suppresses the full HUD cleanly.
             Hud hud = Hud.instance;
             if (hud != null)
             {
-                if (!_hasSavedUserHidden)
-                {
-                    _savedUserHidden = hud.m_userHidden;
-                    _hasSavedUserHidden = true;
-                }
-
-                if (!hud.m_userHidden)
-                {
-                    hud.m_userHidden = true;
-                }
-
                 if (hud.m_rootObject != null)
                 {
                     if (!_hasSavedHudRootActive)
@@ -694,6 +688,50 @@ namespace ValheimTrailerDirector.Camera
                     {
                         hud.m_rootObject.SetActive(false);
                     }
+                }
+            }
+
+            MessageHud messageHud = MessageHud.instance;
+            if (messageHud != null)
+            {
+                try
+                {
+                    CanvasGroup cg = messageHud.GetComponent<CanvasGroup>();
+                    if (cg == null)
+                    {
+                        cg = messageHud.gameObject.AddComponent<CanvasGroup>();
+                    }
+
+                    if (!_hasSavedMessageHudAlpha)
+                    {
+                        _savedMessageHudCanvasGroup = cg;
+                        _savedMessageHudAlpha = cg.alpha;
+                        _hasSavedMessageHudAlpha = true;
+                    }
+
+                    if (cg.alpha > 0.001f)
+                    {
+                        cg.alpha = 0f;
+                    }
+
+                    if (messageHud.m_msgQeue != null && messageHud.m_msgQeue.Count > 0)
+                    {
+                        messageHud.m_msgQeue.Clear();
+                    }
+
+                    if (messageHud.m_messageText != null)
+                    {
+                        messageHud.m_messageText.text = string.Empty;
+                    }
+
+                    if (messageHud.m_messageCenterText != null)
+                    {
+                        messageHud.m_messageCenterText.text = string.Empty;
+                    }
+                }
+                catch
+                {
+                    // Non-fatal HUD suppression guard
                 }
             }
 
@@ -799,14 +837,15 @@ namespace ValheimTrailerDirector.Camera
 
         private static void RestoreAllHuds()
         {
-            if (_hasSavedUserHidden)
+            if (_hasSavedMessageHudAlpha)
             {
-                if (Hud.instance != null)
+                if (_savedMessageHudCanvasGroup != null)
                 {
-                    Hud.instance.m_userHidden = _savedUserHidden;
+                    _savedMessageHudCanvasGroup.alpha = _savedMessageHudAlpha;
                 }
 
-                _hasSavedUserHidden = false;
+                _savedMessageHudCanvasGroup = null;
+                _hasSavedMessageHudAlpha = false;
             }
 
             if (_hasSavedHudRootActive)
@@ -1152,6 +1191,39 @@ namespace ValheimTrailerDirector.Camera
             {
                 __instance.m_messageCenterText.text = string.Empty;
                 __instance.m_messageCenterText.CrossFadeAlpha(0f, 0f, true);
+            }
+
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(MessageHud), nameof(MessageHud.HideAll))]
+    internal static class CinemaCameraMessageHudHideAllPatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(MessageHud __instance)
+        {
+            if (!CinemaCameraRig.SuppressAllHuds)
+            {
+                return true;
+            }
+
+            if (__instance != null)
+            {
+                if (__instance.m_msgQeue != null && __instance.m_msgQeue.Count > 0)
+                {
+                    __instance.m_msgQeue.Clear();
+                }
+
+                if (__instance.m_messageText != null)
+                {
+                    __instance.m_messageText.text = string.Empty;
+                }
+
+                if (__instance.m_messageCenterText != null)
+                {
+                    __instance.m_messageCenterText.text = string.Empty;
+                }
             }
 
             return false;
