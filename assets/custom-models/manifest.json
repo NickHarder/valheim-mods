@@ -9,28 +9,28 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 910,
-      "unique_uvs": 2145,
-      "unique_normals": 705,
+      "unique_uvs": 2204,
+      "unique_normals": 678,
       "triangles": 1508,
       "bounds_min": [
         -0.6552,
         -0.35,
-        -0.273
+        -0.286
       ],
       "bounds_max": [
         0.6552,
         2.9,
-        0.6261
+        0.736
       ],
       "dimensions_m": [
         1.3104,
         3.25,
-        0.8991
+        1.022
       ],
-      "signed_volume_m3": 0.86884,
+      "signed_volume_m3": 0.88693,
       "inverted_faces": 0,
       "degenerate_faces": 0,
-      "emissive_texels": 8870,
+      "emissive_texels": 7964,
       "files": {
         "obj": "assets/custom-models/midgard_gather_totem/midgard_gather_totem.obj",
         "albedo": "assets/custom-models/midgard_gather_totem/midgard_gather_totem_albedo.png",
@@ -43,8 +43,8 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 1062,
-      "unique_uvs": 2407,
-      "unique_normals": 1314,
+      "unique_uvs": 2421,
+      "unique_normals": 1596,
       "triangles": 1856,
       "bounds_min": [
         -0.4192,
@@ -54,17 +54,17 @@
       "bounds_max": [
         0.4192,
         2.4569,
-        1.0129
+        1.0188
       ],
       "dimensions_m": [
         0.8384,
         2.6069,
-        1.5429
+        1.5488
       ],
-      "signed_volume_m3": 0.61845,
+      "signed_volume_m3": 0.5769,
       "inverted_faces": 0,
       "degenerate_faces": 0,
-      "emissive_texels": 1204,
+      "emissive_texels": 1188,
       "files": {
         "obj": "assets/custom-models/flood_dragon_prow/flood_dragon_prow.obj",
         "albedo": "assets/custom-models/flood_dragon_prow/flood_dragon_prow_albedo.png",
@@ -111,8 +111,8 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 616,
-      "unique_uvs": 1509,
-      "unique_normals": 457,
+      "unique_uvs": 1504,
+      "unique_normals": 460,
       "triangles": 1080,
       "bounds_min": [
         -0.4435,
@@ -120,16 +120,16 @@
         -0.4435
       ],
       "bounds_max": [
-        0.8005,
+        0.8144,
         1.244,
         0.4435
       ],
       "dimensions_m": [
-        1.244,
+        1.2578,
         1.494,
         0.8869
       ],
-      "signed_volume_m3": 0.50816,
+      "signed_volume_m3": 0.51958,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 12338,
@@ -273,8 +273,8 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 1438,
-      "unique_uvs": 3783,
-      "unique_normals": 1219,
+      "unique_uvs": 3828,
+      "unique_normals": 1258,
       "triangles": 2404,
       "bounds_min": [
         -1.9513,
@@ -284,17 +284,17 @@
       "bounds_max": [
         2.0191,
         2.692,
-        3.354
+        3.3622
       ],
       "dimensions_m": [
         3.9703,
         3.1586,
-        6.3848
+        6.393
       ],
-      "signed_volume_m3": 8.82133,
+      "signed_volume_m3": 8.79344,
       "inverted_faces": 0,
       "degenerate_faces": 0,
-      "emissive_texels": 598,
+      "emissive_texels": 595,
       "files": {
         "obj": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull.obj",
         "albedo": "assets/custom-models/flood_viking_barge_hull/flood_viking_barge_hull_albedo.png",
@@ -497,25 +497,25 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 56,
-      "unique_uvs": 102,
-      "unique_normals": 109,
+      "unique_uvs": 100,
+      "unique_normals": 116,
       "triangles": 108,
       "bounds_min": [
-        -2.0976,
-        -0.7611,
-        -2.1231
+        -2.1252,
+        -0.8256,
+        -2.1171
       ],
       "bounds_max": [
-        2.585,
-        0.04,
-        2.0276
+        2.5242,
+        0.072,
+        1.9711
       ],
       "dimensions_m": [
-        4.6826,
-        0.8011,
-        4.1507
+        4.6494,
+        0.8976,
+        4.0882
       ],
-      "signed_volume_m3": 7.8045,
+      "signed_volume_m3": 9.59666,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 0,
@@ -657,25 +657,25 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 44,
-      "unique_uvs": 90,
-      "unique_normals": 86,
+      "unique_uvs": 79,
+      "unique_normals": 92,
       "triangles": 84,
       "bounds_min": [
-        -2.8825,
-        -0.7692,
-        -1.6386
+        -2.7938,
+        -0.8296,
+        -1.6381
       ],
       "bounds_max": [
-        2.3553,
-        0.04,
-        1.3292
+        2.3995,
+        0.072,
+        1.3271
       ],
       "dimensions_m": [
-        5.2378,
-        0.8092,
-        2.9678
+        5.1933,
+        0.9016,
+        2.9652
       ],
-      "signed_volume_m3": 7.59928,
+      "signed_volume_m3": 9.41054,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 0,
@@ -691,25 +691,25 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 62,
-      "unique_uvs": 100,
-      "unique_normals": 113,
+      "unique_uvs": 104,
+      "unique_normals": 119,
       "triangles": 120,
       "bounds_min": [
-        -2.1833,
-        -0.7684,
-        -2.0049
+        -2.1646,
+        -0.8292,
+        -2.1044
       ],
       "bounds_max": [
-        2.1663,
-        0.04,
-        2.2767
+        2.1621,
+        0.072,
+        2.2652
       ],
       "dimensions_m": [
-        4.3496,
-        0.8084,
-        4.2816
+        4.3267,
+        0.9012,
+        4.3696
       ],
-      "signed_volume_m3": 9.05007,
+      "signed_volume_m3": 11.19112,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 0,
@@ -725,25 +725,25 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 50,
-      "unique_uvs": 92,
-      "unique_normals": 108,
+      "unique_uvs": 80,
+      "unique_normals": 101,
       "triangles": 96,
       "bounds_min": [
-        -2.2688,
-        -0.761,
-        -1.6663
+        -2.3426,
+        -0.8255,
+        -1.6624
       ],
       "bounds_max": [
-        2.3964,
-        0.04,
-        1.893
+        2.3508,
+        0.072,
+        1.8941
       ],
       "dimensions_m": [
-        4.6652,
-        0.801,
-        3.5592
+        4.6934,
+        0.8975,
+        3.5564
       ],
-      "signed_volume_m3": 8.75736,
+      "signed_volume_m3": 10.73175,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 0,
@@ -759,25 +759,25 @@
       "generator": "scripts/blender-craft-models.py",
       "texture_size": 512,
       "unique_vertices": 68,
-      "unique_uvs": 124,
-      "unique_normals": 127,
+      "unique_uvs": 127,
+      "unique_normals": 132,
       "triangles": 132,
       "bounds_min": [
-        -2.0182,
-        -0.7693,
-        -2.245
+        -2.0567,
+        -0.8297,
+        -2.2616
       ],
       "bounds_max": [
-        2.2273,
-        0.04,
-        2.1732
+        2.2123,
+        0.072,
+        2.1278
       ],
       "dimensions_m": [
-        4.2455,
-        0.8093,
-        4.4182
+        4.2691,
+        0.9017,
+        4.3894
       ],
-      "signed_volume_m3": 8.98724,
+      "signed_volume_m3": 11.08105,
       "inverted_faces": 0,
       "degenerate_faces": 0,
       "emissive_texels": 0,

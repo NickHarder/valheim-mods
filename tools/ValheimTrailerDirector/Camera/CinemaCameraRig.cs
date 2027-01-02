@@ -57,7 +57,23 @@ namespace ValheimTrailerDirector.Camera
 
         private static bool _active;
         private static bool _suppressAllHuds;
+        private static bool _suppressPostFxBlur;
+        private static bool _suppressStaminaBar;
         private static bool _modHudsPatched;
+        private static bool _postFxPatched;
+
+        // Cached reflection handles for CameraEffects.m_postProcessing -> profile -> depthOfField / motionBlur
+        private static bool _postFxReflectionResolved;
+        private static FieldInfo _camFxPostProcessingField;
+        private static FieldInfo _postBehProfileField;
+        private static PropertyInfo _postBehProfileProp;
+        private static FieldInfo _profileDofField;
+        private static PropertyInfo _profileDofProp;
+        private static FieldInfo _profileMotionBlurField;
+        private static PropertyInfo _profileMotionBlurProp;
+        private static PropertyInfo _dofEnabledProp;
+        private static PropertyInfo _motionBlurEnabledProp;
+        private static CameraEffects _cachedCameraEffects;
 
         // Saved vanilla camera FOV for clean restoration
         private static bool _hasSavedVanillaFov;
@@ -158,6 +174,32 @@ namespace ValheimTrailerDirector.Camera
             }
         }
 
+        public static bool SuppressPostFxBlur
+        {
+            get => _suppressPostFxBlur;
+            set
+            {
+                _suppressPostFxBlur = value;
+                if (value)
+                {
+                    EnforcePostFxBlurSuppression(ResolveCameraEffects());
+                }
+            }
+        }
+
+        public static bool SuppressStaminaBar
+        {
+            get => _suppressStaminaBar;
+            set
+            {
+                _suppressStaminaBar = value;
+                if (value)
+                {
+                    EnforceStaminaBarSuppression();
+                }
+            }
+        }
+
         public static Vector3 CurrentPosition => _currentPosition;
 
         public static Quaternion CurrentRotation => _currentRotation;
@@ -172,7 +214,14 @@ namespace ValheimTrailerDirector.Camera
 
         public static void PatchModHudSuppressors(Harmony harmony)
         {
-            if (harmony == null || _modHudsPatched)
+            if (harmony == null)
+            {
+                return;
+            }
+
+            PatchCameraEffectsPostFxLock(harmony);
+
+            if (_modHudsPatched)
             {
                 return;
             }
@@ -353,10 +402,22 @@ namespace ValheimTrailerDirector.Camera
 
             _hasSavedVanillaFov = false;
             SuppressAllHuds = false;
+            SuppressPostFxBlur = false;
+            SuppressStaminaBar = false;
         }
 
         internal static void ApplyCameraPostfix(GameCamera cam)
         {
+            if (_suppressPostFxBlur)
+            {
+                EnforcePostFxBlurSuppression(cam != null ? (cam.GetComponent<CameraEffects>() ?? ResolveCameraEffects()) : ResolveCameraEffects());
+            }
+
+            if (_suppressStaminaBar)
+            {
+                EnforceStaminaBarSuppression();
+            }
+
             if (_suppressAllHuds)
             {
                 ApplyHudSuppression(forceCanvasSweep: false);
@@ -858,6 +919,197 @@ namespace ValheimTrailerDirector.Camera
         private static bool SuppressModHudPrefix()
         {
             return !_suppressAllHuds;
+        }
+
+        private static void PatchCameraEffectsPostFxLock(Harmony harmony)
+        {
+            if (harmony == null || _postFxPatched)
+            {
+                return;
+            }
+
+            _postFxPatched = true;
+            try
+            {
+                MethodInfo updateDof = AccessTools.Method(typeof(CameraEffects), "UpdateDOF");
+                if (updateDof == null)
+                {
+                    Debug.LogWarning("[ValheimTrailerDirector] CameraEffects.UpdateDOF not found; skipping zero-DOF Harmony lock.");
+                    return;
+                }
+
+                MethodInfo prefixMi = typeof(CinemaCameraRig).GetMethod(
+                    nameof(SuppressCameraEffectsDofPrefix),
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                if (prefixMi == null)
+                {
+                    return;
+                }
+
+                harmony.Patch(updateDof, prefix: new HarmonyMethod(prefixMi));
+                Debug.Log("[ValheimTrailerDirector] Patched CameraEffects.UpdateDOF zero-DOF & zero-MotionBlur Harmony lock.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[ValheimTrailerDirector] Failed to patch CameraEffects.UpdateDOF: " + ex.Message);
+            }
+        }
+
+        private static bool SuppressCameraEffectsDofPrefix(CameraEffects __instance)
+        {
+            if (!_suppressPostFxBlur)
+            {
+                return true;
+            }
+
+            EnforcePostFxBlurSuppression(__instance);
+            return false;
+        }
+
+        private static CameraEffects ResolveCameraEffects()
+        {
+            if (_cachedCameraEffects != null)
+            {
+                return _cachedCameraEffects;
+            }
+
+            try
+            {
+                GameCamera gc = GameCamera.instance;
+                if (gc != null)
+                {
+                    _cachedCameraEffects = gc.GetComponent<CameraEffects>() ?? gc.GetComponentInChildren<CameraEffects>(true);
+                }
+
+                if (_cachedCameraEffects == null)
+                {
+                    CameraEffects[] found = UnityEngine.Object.FindObjectsByType<CameraEffects>(FindObjectsSortMode.None);
+                    if (found != null && found.Length > 0)
+                    {
+                        _cachedCameraEffects = found[0];
+                    }
+                }
+            }
+            catch
+            {
+                // Non-fatal fallback
+            }
+
+            return _cachedCameraEffects;
+        }
+
+        private static void EnforcePostFxBlurSuppression(CameraEffects camFx)
+        {
+            if (camFx == null)
+            {
+                return;
+            }
+
+            _cachedCameraEffects = camFx;
+
+            try
+            {
+                if (!_postFxReflectionResolved)
+                {
+                    _camFxPostProcessingField = typeof(CameraEffects).GetField(
+                        "m_postProcessing",
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    _postFxReflectionResolved = true;
+                }
+
+                object postBeh = _camFxPostProcessingField?.GetValue(camFx);
+                if (postBeh == null)
+                {
+                    return;
+                }
+
+                Type postBehType = postBeh.GetType();
+                if (_postBehProfileField == null && _postBehProfileProp == null)
+                {
+                    _postBehProfileField = postBehType.GetField("profile", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    _postBehProfileProp = postBehType.GetProperty("profile", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                }
+
+                object profile = _postBehProfileField != null
+                    ? _postBehProfileField.GetValue(postBeh)
+                    : _postBehProfileProp?.GetValue(postBeh);
+                if (profile == null)
+                {
+                    return;
+                }
+
+                Type profileType = profile.GetType();
+                if (_profileDofField == null && _profileDofProp == null)
+                {
+                    _profileDofField = profileType.GetField("depthOfField", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    _profileDofProp = profileType.GetProperty("depthOfField", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                }
+
+                object dofModel = _profileDofField != null
+                    ? _profileDofField.GetValue(profile)
+                    : _profileDofProp?.GetValue(profile);
+                if (dofModel != null)
+                {
+                    if (_dofEnabledProp == null)
+                    {
+                        _dofEnabledProp = dofModel.GetType().GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
+                    }
+
+                    if (_dofEnabledProp != null && _dofEnabledProp.CanWrite && _dofEnabledProp.PropertyType == typeof(bool))
+                    {
+                        _dofEnabledProp.SetValue(dofModel, false);
+                    }
+                }
+
+                if (_profileMotionBlurField == null && _profileMotionBlurProp == null)
+                {
+                    _profileMotionBlurField = profileType.GetField("motionBlur", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    _profileMotionBlurProp = profileType.GetProperty("motionBlur", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                }
+
+                object mbModel = _profileMotionBlurField != null
+                    ? _profileMotionBlurField.GetValue(profile)
+                    : _profileMotionBlurProp?.GetValue(profile);
+                if (mbModel != null)
+                {
+                    if (_motionBlurEnabledProp == null)
+                    {
+                        _motionBlurEnabledProp = mbModel.GetType().GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
+                    }
+
+                    if (_motionBlurEnabledProp != null && _motionBlurEnabledProp.CanWrite && _motionBlurEnabledProp.PropertyType == typeof(bool))
+                    {
+                        _motionBlurEnabledProp.SetValue(mbModel, false);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore transient post-processing profile nulls during scene load
+            }
+        }
+
+        private static void EnforceStaminaBarSuppression()
+        {
+            try
+            {
+                Hud hud = Hud.instance;
+                if (hud == null)
+                {
+                    return;
+                }
+
+                object rootObj = hud.m_staminaBar2Root;
+                GameObject go = rootObj as GameObject ?? (rootObj as Component)?.gameObject;
+                if (go != null && go.activeSelf)
+                {
+                    go.SetActive(false);
+                }
+            }
+            catch
+            {
+                // Ignore transient HUD states
+            }
         }
 
         private static bool IsFinite(Vector3 v)

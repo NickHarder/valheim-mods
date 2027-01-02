@@ -676,6 +676,213 @@ namespace ValheimPartySuite.IntegrationTests
         }
 
         // -----------------------------------------------------------------
+        // 8. Round 9 Tactical Radar Medallion & Vanilla Wind Marker Audit
+        // -----------------------------------------------------------------
+
+        private sealed record TacticalRadarSpec(
+            string ModId,
+            string RelativeDllPath,
+            string RadarTypeName);
+
+        private static readonly TacticalRadarSpec[] FourTacticalRadars =
+        {
+            new TacticalRadarSpec(
+                ModId: "PropHunt",
+                RelativeDllPath: "valheim-prop-hunt/src/ValheimPropHunt/bin/Release/net48/ValheimPropHunt.dll",
+                RadarTypeName: "PropHuntTacticalRadar"),
+            new TacticalRadarSpec(
+                ModId: "TTT",
+                RelativeDllPath: "valheim-ttt/src/ValheimTTT/bin/Release/net48/ValheimTTT.dll",
+                RadarTypeName: "TttTacticalRadar"),
+            new TacticalRadarSpec(
+                ModId: "Flood",
+                RelativeDllPath: "valheim-flood/src/ValheimFlood/bin/Release/net48/ValheimFlood.dll",
+                RadarTypeName: "FloodTacticalRadar"),
+            new TacticalRadarSpec(
+                ModId: "Deathrun",
+                RelativeDllPath: "valheim-deathrun/src/ValheimDeathrun/bin/Release/net48/ValheimDeathrun.dll",
+                RadarTypeName: "DeathrunTacticalRadar")
+        };
+
+        [Fact]
+        public void Invariant08_AllFourTacticalRadars_UseTransparentCircularMedallionAndHideVanillaWindMarker()
+        {
+            const int FilterModeBilinear = 1; // UnityEngine.FilterMode.Bilinear == 1 (ldc.i4.1)
+
+            string root = LocateWorkspaceRoot();
+            var errors = new List<string>();
+
+            // When Valheim 1.0 assembly_valheim.dll is present, statically verify Minimap::m_windMarker
+            // exists via Mono.Cecil (never System.Reflection).
+            string valheimDll = Path.Combine(root, ".valheim-server", "valheim_server_Data", "Managed", "assembly_valheim.dll");
+            if (File.Exists(valheimDll))
+            {
+                using AssemblyDefinition gameAsm = ReadAssemblyMetadataOnly(valheimDll);
+                TypeDefinition? minimapType = CollectAllTypes(gameAsm.MainModule)
+                    .FirstOrDefault(t => t.FullName == "Minimap");
+                if (minimapType == null)
+                {
+                    errors.Add("Valheim 1.0 assembly_valheim.dll is missing type 'Minimap'.");
+                }
+                else if (!minimapType.Fields.Any(f => f.Name == "m_windMarker"))
+                {
+                    errors.Add("Valheim 1.0 Minimap is missing field 'm_windMarker'.");
+                }
+            }
+
+            foreach (TacticalRadarSpec spec in FourTacticalRadars)
+            {
+                string dllPath = Path.Combine(root, spec.RelativeDllPath);
+                if (!File.Exists(dllPath))
+                {
+                    errors.Add($"{spec.ModId}: Compiled Release DLL missing at {dllPath}");
+                    continue;
+                }
+
+                using AssemblyDefinition asm = ReadAssemblyMetadataOnly(dllPath);
+                TypeDefinition? radarType = CollectAllTypes(asm.MainModule)
+                    .FirstOrDefault(t => t.Name == spec.RadarTypeName);
+                if (radarType == null)
+                {
+                    errors.Add($"{spec.ModId}: Tactical radar type '{spec.RadarTypeName}' not found in {dllPath}.");
+                    continue;
+                }
+
+                MethodDefinition? updateRadar = radarType.Methods
+                    .FirstOrDefault(m => m.Name == "UpdateRadar" && m.HasBody);
+                MethodDefinition? ensureSwap = radarType.Methods
+                    .FirstOrDefault(m => m.Name == "EnsureRadarTextureAndSwap" && m.HasBody);
+                MethodDefinition? restoreMap = radarType.Methods
+                    .FirstOrDefault(m => m.Name == "RestoreOriginalMap" && m.HasBody);
+
+                if (updateRadar == null)
+                {
+                    errors.Add($"{spec.ModId}: {radarType.FullName} is missing UpdateRadar() method body.");
+                }
+
+                if (ensureSwap == null)
+                {
+                    errors.Add($"{spec.ModId}: {radarType.FullName} is missing EnsureRadarTextureAndSwap() method body.");
+                }
+
+                if (restoreMap == null)
+                {
+                    errors.Add($"{spec.ModId}: {radarType.FullName} is missing RestoreOriginalMap() method body.");
+                }
+
+                // 1a. Verify swap/suppress path (UpdateRadar + EnsureRadarTextureAndSwap, excluding
+                // RestoreOriginalMap & Dispose) references Minimap::m_windMarker to hide the stray wind arrow.
+                var excludedFromSwapWalk = new HashSet<string>(
+                    radarType.Methods
+                        .Where(m => m.Name == "RestoreOriginalMap" || m.Name == "Dispose")
+                        .Select(m => m.FullName),
+                    StringComparer.Ordinal);
+
+                var swapSuppressMethods = new List<MethodDefinition>();
+                if (updateRadar != null)
+                {
+                    swapSuppressMethods.AddRange(
+                        CollectReachableMethods(asm.MainModule, updateRadar, excludedFromSwapWalk));
+                }
+                else if (ensureSwap != null)
+                {
+                    swapSuppressMethods.AddRange(
+                        CollectReachableMethods(asm.MainModule, ensureSwap, excludedFromSwapWalk));
+                }
+
+                bool hidesWindMarkerOnSwap = swapSuppressMethods.Any(m =>
+                    ReferencesField(m, "Minimap", "m_windMarker"));
+                if (!hidesWindMarkerOnSwap)
+                {
+                    errors.Add(
+                        $"{spec.ModId}: {radarType.FullName} swap/suppress path (UpdateRadar/EnsureRadarTextureAndSwap) " +
+                        "does not reference Minimap::m_windMarker to hide the vanilla wind arrow during matches.");
+                }
+
+                // 1b. Verify RestoreOriginalMap() (and any intra-module restore helper it calls)
+                // references Minimap::m_windMarker so the wind arrow is cleanly restored after matches.
+                if (restoreMap != null)
+                {
+                    List<MethodDefinition> restoreMethods = CollectReachableMethods(asm.MainModule, restoreMap);
+                    bool restoresWindMarker = restoreMethods.Any(m =>
+                        ReferencesField(m, "Minimap", "m_windMarker"));
+                    if (!restoresWindMarker)
+                    {
+                        errors.Add(
+                            $"{spec.ModId}: {radarType.FullName}::RestoreOriginalMap() does not reference " +
+                            "Minimap::m_windMarker to restore the vanilla wind arrow after matches.");
+                    }
+                }
+
+                // 2. Verify radar texture sets FilterMode.Bilinear (Texture::set_filterMode with ldc.i4.1)
+                // and does not set any non-Bilinear filter mode (e.g. legacy FilterMode.Point / ldc.i4.0).
+                if (ensureSwap != null)
+                {
+                    List<MethodDefinition> ensureMethods = CollectReachableMethods(
+                        asm.MainModule,
+                        ensureSwap,
+                        excludedFromSwapWalk);
+                    bool setsBilinear = false;
+
+                    foreach (MethodDefinition method in ensureMethods)
+                    {
+                        foreach (int? filterVal in FindSetFilterModeArguments(method))
+                        {
+                            if (filterVal == FilterModeBilinear)
+                            {
+                                setsBilinear = true;
+                            }
+                            else
+                            {
+                                errors.Add(
+                                    $"{spec.ModId}: {method.FullName} calls Texture::set_filterMode with " +
+                                    $"{(filterVal.HasValue ? filterVal.Value.ToString(CultureInfo.InvariantCulture) : "non-constant")} " +
+                                    "(expected FilterMode.Bilinear = 1 / ldc.i4.1).");
+                            }
+                        }
+                    }
+
+                    if (!setsBilinear)
+                    {
+                        errors.Add(
+                            $"{spec.ModId}: {radarType.FullName}::EnsureRadarTextureAndSwap() does not set " +
+                            "FilterMode.Bilinear (Texture::set_filterMode with ldc.i4.1) on its radar texture.");
+                    }
+                }
+
+                // 3. Verify zero direct `new Texture2D(...)` allocations in UpdateRadar (lazy texture
+                // creation must remain strictly inside EnsureRadarTextureAndSwap).
+                if (updateRadar != null && AllocatesTypeDirectly(updateRadar, "UnityEngine.Texture2D"))
+                {
+                    errors.Add(
+                        $"{spec.ModId}: {radarType.FullName}::UpdateRadar() directly allocates new Texture2D — " +
+                        "texture creation must stay strictly inside EnsureRadarTextureAndSwap() lazy init.");
+                }
+
+                if (ensureSwap != null && !AllocatesTypeDirectly(ensureSwap, "UnityEngine.Texture2D"))
+                {
+                    errors.Add(
+                        $"{spec.ModId}: {radarType.FullName}::EnsureRadarTextureAndSwap() does not lazily allocate " +
+                        "UnityEngine.Texture2D.");
+                }
+
+                MethodDefinition? renderRadarFrame = radarType.Methods
+                    .FirstOrDefault(m => m.Name == "RenderRadarFrame" && m.HasBody);
+                if (renderRadarFrame != null && AllocatesTypeDirectly(renderRadarFrame, "UnityEngine.Texture2D"))
+                {
+                    errors.Add(
+                        $"{spec.ModId}: {radarType.FullName}::RenderRadarFrame() directly allocates new Texture2D " +
+                        "(per-frame texture allocation forbidden).");
+                }
+            }
+
+            Assert.True(
+                errors.Count == 0,
+                "Round 9 tactical radar medallion & vanilla wind-marker invariant audit failed:\n" +
+                string.Join("\n", errors));
+        }
+
+        // -----------------------------------------------------------------
         // Mono.Cecil Static Inspection Helpers (Zero System.Reflection Loads)
         // -----------------------------------------------------------------
 
@@ -897,6 +1104,144 @@ namespace ValheimPartySuite.IntegrationTests
             }
 
             return false;
+        }
+
+        private static List<MethodDefinition> CollectReachableMethods(
+            ModuleDefinition module,
+            MethodDefinition entryMethod,
+            HashSet<string>? excludedFullNames = null)
+        {
+            var methodsBySignature = new Dictionary<string, MethodDefinition>(StringComparer.Ordinal);
+            foreach (MethodDefinition m in CollectAllMethods(module))
+            {
+                methodsBySignature[m.FullName] = m;
+            }
+
+            var visited = new HashSet<string>(StringComparer.Ordinal)
+            {
+                entryMethod.FullName
+            };
+            var reachable = new List<MethodDefinition>();
+            var work = new Queue<MethodDefinition>();
+            work.Enqueue(entryMethod);
+
+            while (work.Count > 0)
+            {
+                MethodDefinition current = work.Dequeue();
+                reachable.Add(current);
+                if (!current.HasBody) continue;
+
+                foreach (Instruction instr in current.Body.Instructions)
+                {
+                    if (instr.Operand is not MethodReference mr) continue;
+
+                    if (excludedFullNames != null && excludedFullNames.Contains(mr.FullName))
+                    {
+                        continue;
+                    }
+
+                    if (methodsBySignature.TryGetValue(mr.FullName, out MethodDefinition? targetDef) &&
+                        visited.Add(targetDef.FullName))
+                    {
+                        work.Enqueue(targetDef);
+                    }
+                }
+            }
+
+            return reachable;
+        }
+
+        private static bool ReferencesField(MethodDefinition method, string declaringTypeName, string fieldName)
+        {
+            if (!method.HasBody) return false;
+
+            foreach (Instruction instr in method.Body.Instructions)
+            {
+                if (instr.Operand is FieldReference fr &&
+                    string.Equals(fr.DeclaringType?.Name, declaringTypeName, StringComparison.Ordinal) &&
+                    string.Equals(fr.Name, fieldName, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool AllocatesTypeDirectly(MethodDefinition method, string typeFullName)
+        {
+            if (!method.HasBody) return false;
+
+            foreach (Instruction instr in method.Body.Instructions)
+            {
+                if (instr.OpCode.Code == Code.Newobj &&
+                    instr.Operand is MethodReference mr &&
+                    string.Equals(mr.DeclaringType?.FullName, typeFullName, StringComparison.Ordinal) &&
+                    string.Equals(mr.Name, ".ctor", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static IEnumerable<int?> FindSetFilterModeArguments(MethodDefinition method)
+        {
+            if (!method.HasBody) yield break;
+
+            foreach (Instruction instr in method.Body.Instructions)
+            {
+                if ((instr.OpCode.Code == Code.Call || instr.OpCode.Code == Code.Callvirt) &&
+                    instr.Operand is MethodReference mr &&
+                    (string.Equals(mr.DeclaringType?.FullName, "UnityEngine.Texture", StringComparison.Ordinal) ||
+                     string.Equals(mr.DeclaringType?.FullName, "UnityEngine.Texture2D", StringComparison.Ordinal)) &&
+                    string.Equals(mr.Name, "set_filterMode", StringComparison.Ordinal))
+                {
+                    Instruction? prev = instr.Previous;
+                    while (prev != null && prev.OpCode.Code == Code.Nop)
+                    {
+                        prev = prev.Previous;
+                    }
+
+                    if (TryGetLdcI4Value(prev, out int filterModeVal))
+                    {
+                        yield return filterModeVal;
+                    }
+                    else
+                    {
+                        yield return null;
+                    }
+                }
+            }
+        }
+
+        private static bool TryGetLdcI4Value(Instruction? instr, out int value)
+        {
+            value = 0;
+            if (instr == null) return false;
+
+            switch (instr.OpCode.Code)
+            {
+                case Code.Ldc_I4_M1: value = -1; return true;
+                case Code.Ldc_I4_0: value = 0; return true;
+                case Code.Ldc_I4_1: value = 1; return true;
+                case Code.Ldc_I4_2: value = 2; return true;
+                case Code.Ldc_I4_3: value = 3; return true;
+                case Code.Ldc_I4_4: value = 4; return true;
+                case Code.Ldc_I4_5: value = 5; return true;
+                case Code.Ldc_I4_6: value = 6; return true;
+                case Code.Ldc_I4_7: value = 7; return true;
+                case Code.Ldc_I4_8: value = 8; return true;
+                case Code.Ldc_I4_S when instr.Operand is sbyte sb:
+                    value = sb;
+                    return true;
+                case Code.Ldc_I4 when instr.Operand is int i:
+                    value = i;
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static void CheckQueueTypeRef(TypeReference? typeRef, string location, List<string> violations)

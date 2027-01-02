@@ -444,14 +444,20 @@ namespace ValheimTrailerDirector.Staging
             if (ShouldCaptureScreenshotShot(1, "hub") || ShouldCaptureScreenshotShot(2, "hub"))
             {
                 yield return StopAllAndSettle(1.0f);
-                // Bright sunlit golden-hour Meadows (tod=0.42 hits front-left of totem cleanly without twilight blue cast!)
-                SetMood("Clear", 0.42f, 0.08f);
+                // Warm golden sunlit afternoon (tod=0.44f) illuminating front-left of Gather Totem & Viking against shaded emerald forest glade behind!
+                SetMood("Clear", 0.44f, 0.08f);
                 AutoWorldBootstrapper.PrepareHeroActor(Player.m_localPlayer);
                 EnsureHeroFedAndHealthy(Player.m_localPlayer);
                 AutoWorldBootstrapper.HolsterHandItems(Player.m_localPlayer);
                 HideJotunnDebugInfoPanel();
                 HideTutorialRavens();
                 FlushMessageHudToasts();
+
+                // Scan 30-140m Meadows terrain around spawn for a flat sunlit forest glade with >= 6 mature Beech/Birch/Oak trees at 12-34m behind totem!
+                yield return RelocateToLushMeadowsForestGladeCoroutine();
+                SetMood("Clear", 0.44f, 0.08f);
+                FlushMessageHudToasts();
+
                 RunCommand("party totem");
                 yield return new WaitForSecondsRealtime(0.75f);
 
@@ -466,8 +472,11 @@ namespace ValheimTrailerDirector.Staging
 
                 // Clear ALL preexisting fireplaces AND zero-ZDO GatherTotem_Campfire/FirePit clones so ZERO campfire ever sits under the Viking's boots on the left!
                 DisableAllCampfiresNear(totemPos, 28f, keep: null);
-                ClearNearbyVegetation(totemPos, 14.0f);
+                // Clear ALL saplings/bushes/trees strictly within 11m of hero/totem while keeping mature 12-34m forest glade canopy lush & intact!
+                ClearNearbyVegetation(totemPos, 11.0f);
+                ClearSmallFoliageAndSaplings(totemPos, 14.5f);
                 ClearClutterSystemSafe();
+                EnsureGladeMatureTreeBackdrop(totemPos, pFwd, pRight, minMatureCount: 6);
 
                 // Place STRICTLY ONE crackling stone-ring campfire cleanly on the RIGHT side of the Gather Totem (well clear of the Viking on the left & right-docked card!)
                 Vector3 firePos = ResolveGroundNear(totemPos + pRight * 1.25f + pFwd * 0.35f);
@@ -482,34 +491,29 @@ namespace ValheimTrailerDirector.Staging
 
                 Player localHero = Player.m_localPlayer;
                 Vector3 heroStand = ResolveGroundNear(totemPos - pRight * 2.55f - pFwd * 2.65f);
-                ClearNearbyVegetation(heroStand, 8.5f);
+                ClearNearbyVegetation(heroStand, 11.0f);
+                ClearSmallFoliageAndSaplings(heroStand, 12.5f);
+                Quaternion heroTotemRot = Quaternion.identity;
                 if (localHero != null)
                 {
-                    // Closer 3/4 over-the-shoulder hero pose on left-foreground facing Gather Totem + campfire (> 4.8m clear of fire, zero bush sprouts near knees!)
-                    localHero.transform.position = heroStand;
-                    Vector3 heroFocus = Vector3.Lerp(totemPos, firePos, 0.25f);
+                    // Natural 3/4 back hero view on left-foreground turned smoothly toward Gather Totem + campfire (> 4.8m clear of fire, zero bush sprouts near knees!)
+                    Vector3 heroFocus = Vector3.Lerp(totemPos, firePos, 0.22f);
                     Vector3 toTotem = heroFocus - heroStand;
                     toTotem.y = 0f;
-                    if (toTotem.sqrMagnitude > 0.01f)
-                    {
-                        localHero.transform.rotation = Quaternion.LookRotation(toTotem.normalized, Vector3.up);
-                    }
-                    if (localHero.m_body != null)
-                    {
-                        localHero.m_body.position = heroStand;
-                        localHero.m_body.linearVelocity = Vector3.zero;
-                        localHero.m_body.angularVelocity = Vector3.zero;
-                    }
+                    heroTotemRot = toTotem.sqrMagnitude > 0.01f
+                        ? Quaternion.LookRotation(toTotem.normalized, Vector3.up)
+                        : localHero.transform.rotation;
+                    PlaceLocalPlayerDirectly(heroStand, heroTotemRot);
                     AutoWorldBootstrapper.HolsterHandItems(localHero);
                     EnsureHeroFedAndHealthy(localHero);
-                    Physics.SyncTransforms();
                 }
 
                 // Shift camera aim left so Gather Totem projects cleanly into the right-middle third (~69% X), completely clear of centered ESC CONTINUE/QUIT gold bar AND right-docked Party Night card!
                 Vector3 shot1Target = totemPos - pRight * 1.68f;
                 float shot1CamYaw = pYaw + 175f;
                 Vector3 estCamPos = shot1Target + Quaternion.Euler(0f, shot1CamYaw, 0f) * new Vector3(0f, 1.90f, 5.90f);
-                ClearNearbyVegetation(estCamPos, 8.0f);
+                ClearNearbyVegetation(estCamPos, 7.5f);
+                ClearSmallFoliageAndSaplings(estCamPos, 10.0f);
                 yield return new WaitForSecondsRealtime(0.45f);
                 FlushMessageHudToasts();
 
@@ -519,18 +523,39 @@ namespace ValheimTrailerDirector.Staging
                 if (ShouldCaptureScreenshotShot(1, "hub"))
                 {
                     requested++;
-                    SetMood("Clear", 0.42f, 0.08f);
+                    SetMood("Clear", 0.44f, 0.08f);
                     EnsureHeroFedAndHealthy(Player.m_localPlayer);
+                    if (localHero != null)
+                    {
+                        PlaceLocalPlayerDirectly(heroStand, heroTotemRot);
+                    }
                     // Re-clear any stray grass clutter/bush sprouts near hero knees and extra campfires/GatherTotem_Campfire clones so ONLY our single right-side campfire burns!
-                    ClearNearbyVegetation(heroStand, 8.5f);
+                    ClearNearbyVegetation(heroStand, 11.0f);
+                    ClearSmallFoliageAndSaplings(totemPos, 14.5f);
                     ClearClutterSystemSafe();
                     DisableAllCampfiresNear(totemPos, 28f, keep: campFire);
                     FlushMessageHudToasts();
                     try { Menu.instance?.Show(); } catch { }
                     yield return new WaitForSecondsRealtime(0.65f);
+                    if (localHero != null)
+                    {
+                        PlaceLocalPlayerDirectly(heroStand, heroTotemRot);
+                    }
+                    Vector3 actualCamPos1 = CinemaCameraRig.CurrentPosition.sqrMagnitude > 1f ? CinemaCameraRig.CurrentPosition : estCamPos;
+                    ClearNearbyVegetation(actualCamPos1, 8.5f);
+                    ClearSmallFoliageAndSaplings(actualCamPos1, 10.5f);
                     ClearClutterSystemSafe();
-                    FlushMessageHudToasts();
-                    yield return CapturePngWithFallbackCoroutine("ingame_01_escape_menu_launcher.png", preferCompositeUi: true, onSuccess: () => captured++);
+                    bool prevClutterShot1 = ClutterSystem.instance != null && ClutterSystem.instance.enabled;
+                    try
+                    {
+                        if (ClutterSystem.instance != null) ClutterSystem.instance.enabled = false;
+                        FlushMessageHudToasts();
+                        yield return CapturePngWithFallbackCoroutine("ingame_01_escape_menu_launcher.png", preferCompositeUi: true, onSuccess: () => captured++);
+                    }
+                    finally
+                    {
+                        if (ClutterSystem.instance != null) ClutterSystem.instance.enabled = prevClutterShot1;
+                    }
                     try { Menu.instance?.Hide(); } catch { }
                     yield return new WaitForSecondsRealtime(0.35f);
                 }
@@ -539,25 +564,19 @@ namespace ValheimTrailerDirector.Staging
                 if (ShouldCaptureScreenshotShot(2, "hub"))
                 {
                     requested++;
-                    SetMood("Clear", 0.42f, 0.08f);
+                    SetMood("Clear", 0.44f, 0.08f);
                     EnsureHeroFedAndHealthy(Player.m_localPlayer);
-                    // Move local hero cleanly behind camera so sunlit Meadows clearing, Gather Totem & crackling campfire shine cleanly behind the [F2] modal
+                    // Move local hero cleanly behind camera so golden sunlit afternoon Meadows forest glade, Gather Totem & crackling campfire shine cleanly behind the [F2] modal
                     if (localHero != null)
                     {
                         Vector3 awayPos = ResolveGroundNear(totemPos - pFwd * 18f + pRight * 12f);
-                        localHero.transform.position = awayPos;
-                        if (localHero.m_body != null)
-                        {
-                            localHero.m_body.position = awayPos;
-                            localHero.m_body.linearVelocity = Vector3.zero;
-                        }
-                        Physics.SyncTransforms();
+                        PlaceLocalPlayerDirectly(awayPos, localHero.transform.rotation);
                     }
-                    // Pick an elevated, terrain-cleared, obstacle-free sunlit Meadows vista camera (NEVER pressed up against a brick wall or dirt mound!)
+                    // Pick an elevated, terrain-cleared, obstacle-free sunlit Meadows forest glade camera (preserving 12-34m mature canopy backdrop!)
                     Vector3 shot2Focus = Vector3.Lerp(totemPos, firePos, 0.50f);
                     Vector3 shot2CamPos = ResolveClearElevatedMeadowsCamera(shot2Focus, pYaw + 168f, 9.2f, 3.55f);
-                    ClearNearbyVegetation(shot2CamPos, 8.0f);
-                    ClearNearbyVegetation(shot2Focus, 14.0f);
+                    ClearNearbyVegetation(shot2CamPos, 7.0f);
+                    ClearSmallFoliageAndSaplings(shot2Focus, 14.0f);
                     ClearClutterSystemSafe();
                     DisableAllCampfiresNear(totemPos, 28f, keep: campFire);
                     CinemaCameraRig.SetStaticLookShot(shot2CamPos, () => shot2Focus + Vector3.up * 1.15f, 52f, 52f, 3.5f);
@@ -575,12 +594,12 @@ namespace ValheimTrailerDirector.Staging
                 CleanupStageObjects();
             }
 
-            // Shot 3: Prop Hunt — Living Sunlit Open-World Meadows Camp with Centered piece_beehive Hider + Patrolling Armored Seeker Bot
+            // Shot 3: Prop Hunt — Elevated Sunlit Meadows Homestead Vignette (Beehive Hider + Grounded Pitched Shed + Armored Torch/Axe Seeker)
             if (ShouldCaptureScreenshotShot(3, "prophunt"))
             {
                 requested++;
                 yield return StopAllAndSettle(1.0f);
-                SetMood("Clear", 0.45f, 0.12f);
+                SetMood("Clear", 0.48f, 0.12f);
                 RunCommand("ph bots 2");
                 RunCommand("ph hiderbots 3");
                 RunCommand("ph practice hider OpenWorldMeadows");
@@ -597,12 +616,13 @@ namespace ValheimTrailerDirector.Staging
                 Vector3 phRight = Vector3.Cross(Vector3.up, phFwd).normalized;
                 float phYaw = Mathf.Atan2(phFwd.x, phFwd.z) * Mathf.Rad2Deg;
 
-                // Clear any campfire, Stubbe tree stumps, or dense shrubs within 12.5m so ZERO stump ever crowds the disguised beehive
-                DisableAllCampfiresNear(phPos, 14f, keep: null);
-                ClearNearbyVegetation(phPos, 12.5f);
+                // Clear any campfire, giant boulders, Stubbe tree stumps, or dense shrubs so ZERO grass wall or boulder ever intrudes!
+                DisableAllCampfiresNear(phPos, 16f, keep: null);
+                DisableBouldersNear(phPos, 20f);
+                ClearNearbyVegetation(phPos, 13.5f);
                 ClearClutterSystemSafe();
 
-                // Stage recognizable rustic Meadows camp/village vignette in mid/background (wooden hut frame, fence line, barrels, wood stack, companion beehive stand)
+                // Stage complete grounded Meadows homestead vignette (sunken-pier timber shed upper-left/mid-ground, split-rail fence, oak barrels, woodpile, 2 companion beehives)
                 StagePropHuntMeadowsCampVignette(phPos, phFwd, phRight);
 
                 // Explicitly force-disguise the local Hider as a human-scale piece_beehive (bypassing OpenWorldMeadows wilderness Stubbe randomizer!)
@@ -611,33 +631,49 @@ namespace ValheimTrailerDirector.Staging
                     : "Beehive";
                 TryPropHuntMorphIntoProp(hivePrefab, forceExactPrefab: true);
 
-                // Spawn & position 1 armored Seeker bot cleanly patrolling mid-ground so Prop Hunt reads instantaneously!
-                Vector3 seekerPatrolPos = ResolveGroundNear(phPos + phFwd * 5.2f + phRight * 1.85f);
+                // Place patrolling armored Seeker Viking (Torch + AxeIron) on a clear mowed/short-grass lane right-midground scanning toward the hives (completely separated from beehive silhouette!)
+                Vector3 seekerPatrolPos = ResolveGroundNear(phPos + phFwd * 2.55f + phRight * 3.10f);
+                ClearNearbyVegetation(seekerPatrolPos, 6.0f);
+                DisableBouldersNear(seekerPatrolPos, 8.0f);
                 TryPositionPropHuntSeekerBotInMidground(seekerPatrolPos, phPos);
 
-                // Pull camera back cleanly (~5.2m distance, ~1.9m height) showing the disguised Beehive nestled beside hut, fence, barrels, wood stack & patrolling Seeker bot
-                float shot3CamRad = (phYaw + 174f) * Mathf.Deg2Rad;
-                Vector3 shot3Horiz = new Vector3(Mathf.Sin(shot3CamRad) * 5.2f, 0f, Mathf.Cos(shot3CamRad) * 5.2f);
+                // Elevated tighter camera (height=2.85f, distance=4.6f, fov=46f) looking down onto beehive cluster & approaching armed Seeker — ZERO tall-grass foreground soup!
+                float shot3CamRad = (phYaw + 176f) * Mathf.Deg2Rad;
+                Vector3 shot3Horiz = new Vector3(Mathf.Sin(shot3CamRad) * 4.6f, 0f, Mathf.Cos(shot3CamRad) * 4.6f);
                 Vector3 shot3CamXZ = phPos + shot3Horiz;
                 float shot3CamGroundY = ResolveGroundNear(shot3CamXZ).y;
                 float shot3MidGroundY = ResolveGroundNear(phPos + shot3Horiz * 0.5f).y;
-                float shot3CamY = Mathf.Max(phPos.y + 1.90f, shot3CamGroundY + 1.55f, shot3MidGroundY + 1.35f);
+                float shot3CamY = Mathf.Max(phPos.y + 2.85f, shot3CamGroundY + 2.65f, shot3MidGroundY + 2.25f);
                 Vector3 shot3CamPos = new Vector3(shot3CamXZ.x, shot3CamY, shot3CamXZ.z);
-                ClearNearbyVegetation(shot3CamPos, 6.5f);
+                DisableBouldersNear(shot3CamPos, 10.0f);
+                ClearNearbyVegetation(shot3CamPos, 7.5f);
                 ClearClutterSystemSafe();
                 CinemaCameraRig.SuppressAllHuds = false;
-                CinemaCameraRig.SetStaticLookShot(shot3CamPos, () => phPos + phFwd * 1.15f + Vector3.up * 0.78f, 48f, 48f, 3.5f);
+                CinemaCameraRig.SetStaticLookShot(shot3CamPos, () => phPos + phFwd * 1.05f + Vector3.up * 0.55f, 46f, 46f, 3.5f);
                 yield return new WaitForSecondsRealtime(0.45f);
                 TryPositionPropHuntSeekerBotInMidground(seekerPatrolPos, phPos);
+                ClearClutterSystemSafe();
                 yield return new WaitForSecondsRealtime(0.10f);
                 TryPositionPropHuntSeekerBotInMidground(seekerPatrolPos, phPos);
-                FlushMessageHudToasts();
-                yield return CapturePngWithFallbackCoroutine("ingame_03_prophunt_openworld_meadows.png", preferCompositeUi: true, onSuccess: () => captured++);
+
+                // Pause ClutterSystem during the 0.25s + 6-frame capture settle window so Valheim doesn't regrow foreground tall grass right before ScreenCapture!
+                bool prevClutterEnabled = ClutterSystem.instance != null && ClutterSystem.instance.enabled;
+                try
+                {
+                    ClearClutterSystemSafe();
+                    if (ClutterSystem.instance != null) ClutterSystem.instance.enabled = false;
+                    FlushMessageHudToasts();
+                    yield return CapturePngWithFallbackCoroutine("ingame_03_prophunt_openworld_meadows.png", preferCompositeUi: true, onSuccess: () => captured++);
+                }
+                finally
+                {
+                    if (ClutterSystem.instance != null) ClutterSystem.instance.enabled = prevClutterEnabled;
+                }
                 CinemaCameraRig.Release();
                 CleanupStageObjects();
             }
 
-            // Shot 4: Prop Hunt — GuessWho inside Enclosed 2-Story VikingGreatHall (Elevated Nave Camera, Zero Cape Block, Zero Motion Blur, Zero Overlapping NPCs)
+            // Shot 4: Prop Hunt — GuessWho inside Enclosed 2-Story VikingGreatHall (Zero-DOF 1080p, Tuned Chandelier/Hearth Vertical Margins, Clean Corner Cones)
             if (ShouldCaptureScreenshotShot(4, "prophunt"))
             {
                 requested++;
@@ -667,13 +703,13 @@ namespace ValheimTrailerDirector.Staging
                 // Hide any glowing cyan Bifrost portal rim (PH_BifrostPortal_A / PH_BifrostPortal_B / portal_wood) on the right side of the hall!
                 HidePropHuntPortalsNear(positionedInHall ? hallOrigin : GetLocalPlayerCenter(), 50f);
                 CinemaCameraRig.SuppressAllHuds = false;
-                // Nudge elevated nave camera +0.75m forward & pitched slightly up so NO cropped foreground hearth/brazier edge sits beneath the bottom ability bar!
+                // Fine-tuned camera height (hallFloorY + 3.65f) & gentler downward pitch so top Tasks: 0/3 sits cleanly ABOVE nearest chandelier ring AND bottom 5-card bar sits cleanly BELOW front stone hearth!
+                Vector3 naveCamPos = new Vector3(hallOrigin.x - 9.65f, hallFloorY + 3.65f, hallOrigin.z + 1.10f);
+                Vector3 naveLookTarget = new Vector3(hallOrigin.x + 3.4f, hallFloorY + 2.80f, hallOrigin.z - 0.20f);
                 if (positionedInHall)
                 {
-                    Vector3 naveCamPos = new Vector3(hallOrigin.x - 8.65f, hallFloorY + 3.95f, hallOrigin.z + 1.25f);
-                    Vector3 naveLookTarget = new Vector3(hallOrigin.x + 3.4f, hallFloorY + 2.88f, hallOrigin.z - 0.30f);
-                    ClearForegroundActorsNearCamera(naveCamPos, hallOrigin + new Vector3(2.0f, 0.15f, -3.2f), 3.6f);
-                    SpreadOverlappingGuessWhoNpcs(hallOrigin, hallFloorY, minSeparationMeters: 1.65f);
+                    ClearForegroundActorsNearCamera(naveCamPos, hallOrigin + new Vector3(2.0f, 0.15f, -3.2f), 4.0f);
+                    SpreadOverlappingGuessWhoNpcs(hallOrigin, hallFloorY, minSeparationMeters: 1.75f, excludeCamPos: naveCamPos, excludeCamFwd: (naveLookTarget - naveCamPos).normalized, foregroundConeRadius: 3.8f);
                     CinemaCameraRig.SetStaticLookShot(naveCamPos, () => naveLookTarget, 62f, 62f, 3.5f);
                 }
                 else
@@ -683,19 +719,19 @@ namespace ValheimTrailerDirector.Staging
                         () => fallbackPos,
                         5.2f,
                         5.2f,
-                        3.75f,
-                        3.75f,
+                        3.65f,
+                        3.65f,
                         -90f,
                         0f,
                         3.5f,
                         62f,
-                        2.35f);
+                        2.45f);
                 }
                 yield return new WaitForSecondsRealtime(0.60f);
                 HidePropHuntPortalsNear(positionedInHall ? hallOrigin : GetLocalPlayerCenter(), 50f);
                 if (positionedInHall)
                 {
-                    SpreadOverlappingGuessWhoNpcs(hallOrigin, hallFloorY, minSeparationMeters: 1.65f);
+                    SpreadOverlappingGuessWhoNpcs(hallOrigin, hallFloorY, minSeparationMeters: 1.75f, excludeCamPos: naveCamPos, excludeCamFwd: (naveLookTarget - naveCamPos).normalized, foregroundConeRadius: 3.8f);
                 }
                 FlushMessageHudToasts();
                 yield return CapturePngWithFallbackCoroutine("ingame_04_prophunt_guesswho_meadhall.png", preferCompositeUi: true, onSuccess: () => captured++);
@@ -707,11 +743,12 @@ namespace ValheimTrailerDirector.Staging
             {
                 requested++;
                 yield return StopAllAndSettle(1.0f);
-                // Rich blue-amber twilight dusk (tod=0.69 reveals thatched village roofs, palisades & birches instead of pitch-black midnight!)
-                SetMood("Clear", 0.69f, 0.12f);
+                // Brightened blue-amber twilight dusk (tod=0.72f reveals weathered plank/thatch village hut detail instead of crushed dark silhouettes!)
+                SetMood("Clear", 0.72f, 0.12f);
                 RunCommand("ttt_config set PrepSeconds 2");
                 StartModLeg("TTT", "ClassicTtt", "OpenWorldRealVillage", 6);
                 yield return WaitForClearScreenAndSettle(4.0f, 20.0f);
+                SetMood("Clear", 0.72f, 0.12f);
                 AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
                 EnsureHeroFedAndHealthy(Player.m_localPlayer);
                 HideTutorialRavens();
@@ -726,6 +763,7 @@ namespace ValheimTrailerDirector.Staging
                     float tunedDist = Mathf.Clamp(shrineCameraDist + 1.05f, 6.2f, 7.1f);
                     float camRad = shrineCameraYaw * Mathf.Deg2Rad;
                     Vector3 camDirXZ = new Vector3(Mathf.Sin(camRad), 0f, Mathf.Cos(camRad));
+                    Vector3 screenRight5 = Vector3.Cross(Vector3.up, -camDirXZ).normalized;
                     // Measure terrain height at midpoint and camera so foreground dirt mound NEVER hides the stepped mossy plinth base!
                     float midGroundY = ResolveGroundNear(shrineCenter + camDirXZ * (tunedDist * 0.50f)).y;
                     float camGroundY = ResolveGroundNear(shrineCenter + camDirXZ * tunedDist).y;
@@ -733,21 +771,15 @@ namespace ValheimTrailerDirector.Staging
                         2.60f,
                         (midGroundY - shrineCenter.y) + 2.25f,
                         (camGroundY - shrineCenter.y) + 2.15f);
-                    Vector3 estShrineCam = shrineCenter + new Vector3(camDirXZ.x * tunedDist, camHeight, camDirXZ.z * tunedDist);
-                    ClearNearbyVegetation(estShrineCam, 6.0f);
-                    CinemaCameraRig.SetOrbitShot(
-                        () => shrineCenter,
-                        tunedDist,
-                        tunedDist,
-                        camHeight,
-                        camHeight,
-                        shrineCameraYaw,
-                        0f,
-                        3.5f,
-                        52f,
-                        1.15f);
+                    // Nudge camera 0.65m forward/right so far-left hut roof eave never crops heavily at left border while keeping all 4 crisp silhouettes!
+                    Vector3 shot5CamPos = shrineCenter
+                        + new Vector3(camDirXZ.x * (tunedDist - 0.48f), camHeight, camDirXZ.z * (tunedDist - 0.48f))
+                        + screenRight5 * 0.46f;
+                    Vector3 shot5LookTarget = shrineCenter + Vector3.up * 1.15f + screenRight5 * 0.24f;
+                    ClearNearbyVegetation(shot5CamPos, 6.0f);
+                    CinemaCameraRig.SetStaticLookShot(shot5CamPos, () => shot5LookTarget, 52f, 52f, 3.5f);
                     yield return new WaitForSecondsRealtime(0.35f);
-                    // Pose 4 Vikings in clean, well-spaced static watchful standoff stances (2 left, 2 right, non-overlapping silhouettes, no horizontal tray shields) & freeze!
+                    // Pose 4 Vikings in clean, well-spaced static watchful standoff stances (rear-right shifted +0.95m outward clear of right pole-torch flame!) & freeze!
                     TryPoseTttActorsAroundShrine(shrineCenter, shrineCameraYaw, freezeBotsForCapture: true, frozenOut: frozenTttBots);
                     // Wait 4 stationary frames after locking camera & freezing bots so zero motion-blur hits the front-left Viking!
                     for (int f = 0; f < 4; f++)
@@ -773,7 +805,7 @@ namespace ValheimTrailerDirector.Staging
                 CinemaCameraRig.Release();
             }
 
-            // Shot 6: Valheim TTT — Torchlit FjordKeep Active TRAITOR State + Glowing Blue Astrolabe + Courtyard Vikings (~25% Floor)
+            // Shot 6: Valheim TTT — Torchlit FjordKeep Active TRAITOR State + Glowing Blue Astrolabe + 38° Diagonal Courtyard Triangle (Zero-DOF 1080p!)
             if (ShouldCaptureScreenshotShot(6, "ttt"))
             {
                 requested++;
@@ -795,23 +827,15 @@ namespace ValheimTrailerDirector.Staging
                 CinemaCameraRig.SuppressAllHuds = false;
 
                 List<MonoBehaviour> frozenFjordBots = new List<MonoBehaviour>(8);
-                bool stagedFjordKeep = TryStageFjordKeepAstrolabeCourtyard(out Vector3 fjordFocus, out float fjordCamYaw, frozenFjordBots);
+                bool stagedFjordKeep = TryStageFjordKeepAstrolabeCourtyard(out Vector3 fjordCamPos, out Vector3 fjordLookTarget, frozenFjordBots);
                 if (stagedFjordKeep)
                 {
-                    // Lower camera pitch (height=1.95m, lookHeightOffset=2.05m) so stone floor occupies ~25% of frame instead of 45%!
-                    SetClearOrbitShot(
-                        fjordFocus,
-                        8.6f,
-                        1.95f,
-                        fjordCamYaw,
-                        54f,
-                        2.05f,
-                        allowHighFallback: false,
-                        orbitTargetGetter: () => fjordFocus);
+                    // Crisp 38° diagonal composition across banner-and-buttress-dressed FjordKeep stone courtyard with 3 whole Vikings in a clean social-deduction triangle!
+                    CinemaCameraRig.SetStaticLookShot(fjordCamPos, () => fjordLookTarget, 52f, 52f, 3.5f);
                 }
                 else
                 {
-                    SetClearOrbitShot(GetLocalPlayerCenter(), 8.6f, 1.95f, GetLocalPlayerYaw() + 28f, 54f, 2.05f, allowHighFallback: false);
+                    SetClearOrbitShot(GetLocalPlayerCenter(), 8.6f, 2.05f, GetLocalPlayerYaw() + 38f, 52f, 1.65f, allowHighFallback: false);
                 }
                 yield return new WaitForSecondsRealtime(0.65f);
                 FlushMessageHudToasts();
@@ -826,12 +850,13 @@ namespace ValheimTrailerDirector.Staging
                 CinemaCameraRig.Release();
             }
 
-            // Shot 7: Valheim Flood — Blender-Sculpted Dragon-Prow Viking Log-Raft + Wide Red-and-White Sail (ZERO Serpent Photobomb!)
+            // Shot 7: Valheim Flood — Sunlit Golden-Afternoon Dragon-Prow Viking Log-Raft + Wide Red-and-White Sail + Elevated 3/4 Deck View
             if (ShouldCaptureScreenshotShot(7, "flood"))
             {
                 requested++;
                 yield return StopAllAndSettle(1.0f);
-                SetMood("Clear", 0.40f, 0.14f);
+                // Sunlit warm afternoon (tod=0.44f) illuminating camera-facing oak hull, bound timber logs, 3D hemp lashings & carved dragon prow!
+                SetMood("Clear", 0.44f, 0.14f);
                 StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
                 yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
                 AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
@@ -842,19 +867,22 @@ namespace ValheimTrailerDirector.Staging
                 RunCommand("flood skip");
                 // Wait cleanly past the FloodRise transition & brief start callout so HUD is sleek and mast/sail have full sky clearance
                 yield return new WaitForSecondsRealtime(8.0f);
+                SetMood("Clear", 0.44f, 0.14f);
                 EnsureHeroFedAndHealthy(Player.m_localPlayer);
                 HideTutorialRavens();
                 FlushMessageHudToasts();
                 TrySeatLocalPlayerOnNearestShip(isLongship: false);
                 Vector3 shipCenter = GetLocalShipOrPlayerCenter();
                 float shipYaw = GetLocalShipOrPlayerYaw();
-                // Move & deactivate BOTH Character Serpents AND zero-ZDO ValheimFlood_VisualSerpent_* clones >= 85m away!
+                // Move & deactivate BOTH Character Serpents AND zero-ZDO ValheimFlood_VisualSerpent_* clones >= 85m away + clear any stray splash/foam near dragon prow!
                 HideAmbientSerpents(shipCenter, 240f);
+                ClearStrayShipSplashesNear(shipCenter, 45f);
 
                 // Stage distant rival War Longship in OPEN DEEP BAY WATER (upper-right fjord, zero shore boulders clipping hull!)
                 float camYawDeg = shipYaw + 46f;
                 float camRad = camYawDeg * Mathf.Deg2Rad;
-                Vector3 camOffset = new Vector3(Mathf.Sin(camRad) * 10.6f, 3.65f, Mathf.Cos(camRad) * 10.6f);
+                // Slightly higher elevated 3/4 view (+0.80m height: 3.65f -> 4.45f) showcasing dry bound logs, 3D hemp lashings, dragon prow & stern-post!
+                Vector3 camOffset = new Vector3(Mathf.Sin(camRad) * 10.6f, 4.45f, Mathf.Cos(camRad) * 10.6f);
                 Vector3 estCamPos = shipCenter + camOffset;
                 Vector3 camFwd = (shipCenter - estCamPos);
                 camFwd.y = 0f;
@@ -865,30 +893,31 @@ namespace ValheimTrailerDirector.Staging
                 SpawnStagePrefab("VikingShip", rivalPos, Quaternion.Euler(0f, camYawDeg - 108f, 0f));
                 yield return new WaitForSecondsRealtime(0.45f);
                 CinemaCameraRig.SuppressAllHuds = false;
-                // Crisp 3/4 bow-quarter hero angle placing Dragon Raft lower-left & distant War Longship cleanly separated in upper-right bay
                 SetClearOrbitShot(
                     shipCenter,
                     10.6f,
-                    3.65f,
+                    4.45f,
                     camYawDeg,
                     46f,
-                    1.85f,
+                    1.65f,
                     allowHighFallback: false,
                     orbitTargetGetter: GetLocalShipOrPlayerCenter);
                 yield return new WaitForSecondsRealtime(0.65f);
                 HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
+                ClearStrayShipSplashesNear(GetLocalShipOrPlayerCenter(), 45f);
                 FlushMessageHudToasts();
                 yield return CapturePngWithFallbackCoroutine("ingame_07_flood_coastal_raft_build.png", preferCompositeUi: true, onSuccess: () => captured++);
                 CinemaCameraRig.Release();
                 CleanupStageObjects();
             }
 
-            // Shot 8: Valheim Flood — War Longship + Rival Combat Ship (~26m off Bow/Starboard Quarter) in Active Naval Combat
+            // Shot 8: Valheim Flood — Sunlit Two-War-Longship Fjord Standoff (Crystal Fresnel Runic Ward + 12 Flush Shields + Genuine Valheim Wakes!)
             if (ShouldCaptureScreenshotShot(8, "flood"))
             {
                 requested++;
                 yield return StopAllAndSettle(1.0f);
-                SetMood("Clear", 0.40f, 0.16f);
+                // Sunlit warm coastal afternoon (tod=0.44f)
+                SetMood("Clear", 0.44f, 0.16f);
                 StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
                 yield return WaitForClearScreenAndSettle(3.8f, 20.0f);
                 AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
@@ -905,6 +934,7 @@ namespace ValheimTrailerDirector.Staging
                 RunCommand("flood skip");
                 // Wait cleanly into active Fight phase past any start announcement banner
                 yield return new WaitForSecondsRealtime(8.0f);
+                SetMood("Clear", 0.44f, 0.16f);
                 EnsureHeroFedAndHealthy(Player.m_localPlayer);
                 HideTutorialRavens();
                 FlushMessageHudToasts();
@@ -912,9 +942,9 @@ namespace ValheimTrailerDirector.Staging
                 Vector3 shipCenter = GetLocalShipOrPlayerCenter();
                 float shipYaw = GetLocalShipOrPlayerYaw();
                 HideAmbientSerpents(shipCenter, 240f);
-                DisableStrayWaterArtifacts(shipCenter, 45f);
+                ClearStrayShipSplashesNear(shipCenter, 45f);
 
-                // Bring/orient a second rival ship cleanly into mid-ground coastal fjord (~26m off bow/starboard quarter) for active naval combat!
+                // Bring/orient a second rival War Longship cleanly into mid-ground coastal fjord (~26m off bow/starboard quarter) for crisp two-ship standoff!
                 float shot8CamYaw = shipYaw + 52f;
                 float shot8Rad = shot8CamYaw * Mathf.Deg2Rad;
                 Vector3 estCam8 = shipCenter + new Vector3(Mathf.Sin(shot8Rad) * 24.0f, 6.6f, Mathf.Cos(shot8Rad) * 24.0f);
@@ -934,7 +964,7 @@ namespace ValheimTrailerDirector.Staging
                 yield return new WaitForSecondsRealtime(0.35f);
 
                 CinemaCameraRig.SuppressAllHuds = false;
-                // Pulled-back 24.0m elevated 3/4 view: ENTIRE War Longship + rival combat ship cleanly framed in coastal fjord!
+                // Pulled-back 24.0m elevated 3/4 view: sunlit two-War-Longship fjord standoff, crystal Fresnel Runic Ward + deck contact ring, 12 flush shields & genuine Valheim wakes!
                 SetClearOrbitShot(
                     shipCenter,
                     24.0f,
@@ -944,16 +974,17 @@ namespace ValheimTrailerDirector.Staging
                     3.35f,
                     allowHighFallback: false,
                     orbitTargetGetter: GetLocalShipOrPlayerCenter);
-                yield return new WaitForSecondsRealtime(0.65f);
+                yield return new WaitForSecondsRealtime(0.45f);
                 HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
-                DisableStrayWaterArtifacts(GetLocalShipOrPlayerCenter(), 45f);
+                ClearStrayShipSplashesNear(GetLocalShipOrPlayerCenter(), 45f);
+                yield return new WaitForSecondsRealtime(0.18f);
                 FlushMessageHudToasts();
                 yield return CapturePngWithFallbackCoroutine("ingame_08_flood_coastal_combat.png", preferCompositeUi: true, onSuccess: () => captured++);
                 CinemaCameraRig.Release();
                 CleanupStageObjects();
             }
 
-            // Shot 9: Valheim Flood — 100% Upright Ashlands Drakkar Armada on Turquoise Arctic Fjord Water (~16% Pullback + Clear Foreground + Escort Ship)
+            // Shot 9: Valheim Flood — Ashlands Drakkar Armada (+12% Pullback 32.4m, +7° Yaw, Clean Warm Golden Deck Brazier Glow + Escort Longship)
             if (ShouldCaptureScreenshotShot(9, "flood"))
             {
                 requested++;
@@ -969,40 +1000,44 @@ namespace ValheimTrailerDirector.Staging
                 Vector3 drakkarCenter = GetLocalShipOrPlayerCenter();
                 float drakkarYaw = GetLocalShipOrPlayerYaw();
                 HideAmbientSerpents(drakkarCenter, 240f);
-                DisableStrayWaterArtifacts(drakkarCenter, 45f);
+                ClearStrayShipSplashesNear(drakkarCenter, 45f);
 
-                // Pull back ~16% (28.5m radius, 9.8m height) and clear any foreground ship prow/mast/rigging sticking into bottom-left or top-right!
-                float shot9CamYaw = drakkarYaw + 124f;
+                // Pull back +12% (radius 28.5 -> 32.4m, height 10.6m) & yaw +7° (124 -> 131°) so stern steering oar has clean left margin and central mast never bisects top Armada banner!
+                float shot9CamYaw = drakkarYaw + 131f;
                 float shot9Rad = shot9CamYaw * Mathf.Deg2Rad;
-                Vector3 estCam9 = drakkarCenter + new Vector3(Mathf.Sin(shot9Rad) * 28.5f, 9.8f, Mathf.Cos(shot9Rad) * 28.5f);
+                Vector3 estCam9 = drakkarCenter + new Vector3(Mathf.Sin(shot9Rad) * 32.4f, 10.6f, Mathf.Cos(shot9Rad) * 32.4f);
                 Vector3 camFwd9 = drakkarCenter - estCam9;
                 camFwd9.y = 0f;
                 if (camFwd9.sqrMagnitude < 0.001f) camFwd9 = Vector3.forward;
                 camFwd9.Normalize();
                 Vector3 camRight9 = Vector3.Cross(Vector3.up, camFwd9).normalized;
-                Vector3 escortPos9 = FindOpenDeepWaterSpot(drakkarCenter + camFwd9 * 23.0f + camRight9 * 25.5f, camFwd9, camRight9, drakkarCenter.y);
+                Vector3 escortPos9 = FindOpenDeepWaterSpot(drakkarCenter + camFwd9 * 25.0f + camRight9 * 27.5f, camFwd9, camRight9, drakkarCenter.y);
                 EnsureDrakkarForegroundClearAndEscortVisible(drakkarCenter, estCam9, escortPos9, drakkarYaw);
                 yield return new WaitForSecondsRealtime(0.35f);
 
                 CinemaCameraRig.SuppressAllHuds = false;
                 SetClearOrbitShot(
                     drakkarCenter,
-                    28.5f,
-                    9.8f,
+                    32.4f,
+                    10.6f,
                     shot9CamYaw,
                     50f,
-                    2.80f,
+                    2.85f,
                     allowHighFallback: false,
                     orbitTargetGetter: GetLocalShipOrPlayerCenter);
-                yield return new WaitForSecondsRealtime(0.75f);
+                yield return new WaitForSecondsRealtime(0.55f);
                 HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
+                ClearStrayShipSplashesNear(GetLocalShipOrPlayerCenter(), 45f);
+                // Clean warm golden deck brazier point glow ONLY illuminating the twin catapults + arctic Drakkar + escort longship (zero fake procedural particles/ribbons!)
+                SpawnDrakkarDeckGlowAndCatapultFireArc(GetLocalShipOrPlayerCenter(), drakkarYaw, escortPos9);
+                yield return new WaitForSecondsRealtime(0.18f);
                 FlushMessageHudToasts();
                 yield return CapturePngWithFallbackCoroutine("ingame_09_flood_drakkar_armada.png", preferCompositeUi: true, onSuccess: () => captured++);
                 CinemaCameraRig.Release();
                 CleanupStageObjects();
             }
 
-            // Shot 10: Valheim Deathrun — Sunlit Coastal Stone-and-Timber Viaduct (BifrostRun) with Viking LEFT & LokiPedestal_Command 100% Unobstructed RIGHT
+            // Shot 10: Valheim Deathrun — Sunlit Coastal Stone-and-Timber Viaduct (BifrostRun) with Viking Directly Placed LEFT & Hero-Scale LokiPedestal_Command RIGHT
             if (ShouldCaptureScreenshotShot(10, "deathrun"))
             {
                 requested++;
@@ -1018,33 +1053,47 @@ namespace ValheimTrailerDirector.Staging
                 HideTutorialRavens();
                 FlushMessageHudToasts();
                 CinemaCameraRig.SuppressAllHuds = false;
-                // Classic elevated 3/4 catwalk angle: camera moved 1.55m LEFT & 1.05m HIGHER, Viking on LEFT catwalk, LokiPedestal_Command 100% unobstructed RIGHT foreground!
-                if (TryResolveDeathrunLokiPedestalShot(out Vector3 lokiCamPos, out Vector3 lokiLookTarget))
+                // Pulled-in hero framing (2.75m back, 2.25m high): inlaid-walnut & forged-iron LokiPedestal_Command commands right foreground while Viking is directly placed LEFT on open sunlit planks!
+                bool hasLokiStand = false;
+                Vector3 lokiStandPos = Vector3.zero;
+                Quaternion lokiStandRot = Quaternion.identity;
+                if (TryResolveDeathrunLokiPedestalShot(out Vector3 lokiCamPos, out Vector3 lokiLookTarget, out lokiStandPos, out lokiStandRot))
                 {
-                    CinemaCameraRig.SetStaticLookShot(lokiCamPos, () => lokiLookTarget, 56f, 56f, 3.5f);
+                    hasLokiStand = true;
+                    PlaceLocalPlayerDirectly(lokiStandPos, lokiStandRot);
+                    CinemaCameraRig.SetStaticLookShot(lokiCamPos, () => lokiLookTarget, 54f, 54f, 3.5f);
                 }
                 else
                 {
                     Vector3 lokiFocus = TryResolveDeathrunLokiPedestalFocus(out float bridgeYaw);
                     CinemaCameraRig.SetOrbitShot(
                         () => lokiFocus,
-                        3.85f,
-                        3.85f,
-                        3.00f,
-                        3.00f,
+                        3.25f,
+                        3.25f,
+                        2.35f,
+                        2.35f,
                         bridgeYaw + 14f,
                         0f,
                         3.5f,
-                        56f,
-                        1.45f);
+                        54f,
+                        1.25f);
                 }
-                yield return new WaitForSecondsRealtime(0.35f);
+                yield return new WaitForSecondsRealtime(0.15f);
+                if (hasLokiStand)
+                {
+                    PlaceLocalPlayerDirectly(lokiStandPos, lokiStandRot);
+                }
+                yield return new WaitForSecondsRealtime(0.20f);
+                if (hasLokiStand)
+                {
+                    PlaceLocalPlayerDirectly(lokiStandPos, lokiStandRot);
+                }
                 FlushMessageHudToasts();
                 yield return CapturePngWithFallbackCoroutine("ingame_10_deathrun_coastal_viaduct.png", preferCompositeUi: true, onSuccess: () => captured++);
                 CinemaCameraRig.Release();
             }
 
-            // Shot 11: Valheim Deathrun — Organic Voronoi Sea-Ice Floe Archipelago + 4 Exposed Frost-Obelisks (Orbited +14 deg Clockwise -> Lower-Right Third!)
+            // Shot 11: Valheim Deathrun — Organic Voronoi Sea-Ice Floe Archipelago + Lowest Open Arctic Sea Horizon Yaw Scan + Lower-Right Obelisk
             if (ShouldCaptureScreenshotShot(11, "deathrun"))
             {
                 requested++;
@@ -1059,14 +1108,15 @@ namespace ValheimTrailerDirector.Staging
                 CinemaCameraRig.SuppressAllHuds = false;
                 Vector3 spleefCenter = TryResolveDeathrunCourseOriginOrPlayer();
                 SnapSpleefFightersOntoIceFloes(spleefCenter);
-                // Orbit +14 deg clockwise around arena center (52 -> 66 deg): closest Runic Obelisk sits cleanly in LOWER-RIGHT THIRD, 100% clear of bottom-center HUD pill!
+                // Scan 90°-symmetric yaw candidates testing WorldGenerator.instance.GetHeight at r=75..140m to face the lowest / open Arctic sea horizon while keeping nearest Runic Obelisk in lower-right third!
+                float bestSpleefYaw = ResolveLowestHorizonSpleefYaw(spleefCenter);
                 CinemaCameraRig.SetOrbitShot(
                     () => spleefCenter,
                     29.8f,
                     29.8f,
                     13.0f,
                     13.0f,
-                    66f,
+                    bestSpleefYaw,
                     0f,
                     3.5f,
                     50f,
@@ -1080,7 +1130,7 @@ namespace ValheimTrailerDirector.Staging
                 CinemaCameraRig.Release();
             }
 
-            // Shot 12: Valheim Deathrun — Nighttime Meadhall Draugr Siege (Zero Photobombing Foreground Bot + Clear Palisade & Draugr Lane Depth)
+            // Shot 12: Valheim Deathrun — Nighttime Meadhall Draugr Siege (Pole-Free Diagonal: Aegis Pyre + 2 Defenders + Spiked Stakewall Gatehouse + Advancing Draugr Causeway!)
             if (ShouldCaptureScreenshotShot(12, "deathrun"))
             {
                 requested++;
@@ -1092,17 +1142,24 @@ namespace ValheimTrailerDirector.Staging
                 HideTutorialRavens();
                 FlushMessageHudToasts();
                 CinemaCameraRig.SuppressAllHuds = false;
-                // Frame fortified courtyard, Viking defender, and hero deathrun_siege_aegis_pyre cleanly with clear palisade & Draugr siege lane depth!
-                Vector3 siegeFocus = TryFindSiegeAegisPyreOrPlayer();
-                float siegeYaw = 148f;
-                float siegeRad = siegeYaw * Mathf.Deg2Rad;
-                Vector3 estSiegeCam = siegeFocus + new Vector3(Mathf.Sin(siegeRad) * 11.4f, 3.55f, Mathf.Cos(siegeRad) * 11.4f);
+
+                // Resolve exact MeadhallHoldout origin & Aegis Pyre so camera sits strictly in front of Z=+4 loft posts (ZERO porch/awning post obstruction!)
+                Vector3 siegePyrePos = TryFindSiegeAegisPyreOrPlayer();
+                Vector3 siegeOrigin = TryGetRawDeathrunCourseOrigin(out Vector3 rawSiegeOrigin)
+                    ? rawSiegeOrigin
+                    : (siegePyrePos - new Vector3(0f, 0.34f, 2.6f));
+                Vector3 siegeCamPos = siegeOrigin + new Vector3(-4.45f, 2.95f, 2.55f);
+                Vector3 siegeLookTarget = siegeOrigin + new Vector3(0.65f, 1.15f, -3.60f);
+
+                // Stage spiked piece_stakewall gatehouse + torchlit south stone causeway + 4 glowing-eyed zero-ZDO Draugr raiders at Z=-11..-17 facing the gate!
+                StageSiegeGatehouseAndDraugrCauseway(siegeOrigin);
+
                 List<MonoBehaviour> frozenSiegeBots = new List<MonoBehaviour>(8);
-                StageSiegeCourtyardActorsCleanly(siegeFocus, estSiegeCam, freezeBotsForCapture: false, frozenOut: null);
-                SetClearOrbitShot(siegeFocus, 11.4f, 3.55f, siegeYaw, 52f, 1.45f, allowHighFallback: false, orbitTargetGetter: () => siegeFocus);
+                StageSiegeCourtyardActorsCleanly(siegePyrePos, siegeOrigin, siegeCamPos, freezeBotsForCapture: false, frozenOut: null);
+                CinemaCameraRig.SetStaticLookShot(siegeCamPos, () => siegeLookTarget, 60f, 60f, 3.5f);
                 yield return new WaitForSecondsRealtime(0.55f);
-                // Re-clear any bot or Draugr wandering near the bottom-center camera edge and freeze bots cleanly for capture!
-                StageSiegeCourtyardActorsCleanly(siegeFocus, CinemaCameraRig.CurrentPosition.sqrMagnitude > 1f ? CinemaCameraRig.CurrentPosition : estSiegeCam, freezeBotsForCapture: true, frozenOut: frozenSiegeBots);
+                // Re-lock 2 defending Vikings + clear any stray bot/Draugr near lens and freeze bots cleanly for capture!
+                StageSiegeCourtyardActorsCleanly(siegePyrePos, siegeOrigin, siegeCamPos, freezeBotsForCapture: true, frozenOut: frozenSiegeBots);
                 yield return new WaitForSecondsRealtime(0.08f);
                 FlushMessageHudToasts();
                 try
@@ -1114,6 +1171,7 @@ namespace ValheimTrailerDirector.Staging
                     RestoreFrozenBehaviours(frozenSiegeBots);
                 }
                 CinemaCameraRig.Release();
+                CleanupStageObjects();
             }
 
             yield return StopAllAndSettle(1.0f);
@@ -1286,18 +1344,37 @@ namespace ValheimTrailerDirector.Staging
             catch { }
         }
 
+        private static GameObject ResolveUnityGameObject(object obj)
+        {
+            if (obj is GameObject go)
+            {
+                return go;
+            }
+
+            if (obj is Component comp && comp != null)
+            {
+                return comp.gameObject;
+            }
+
+            return null;
+        }
+
         private static IEnumerator CapturePngWithFallbackCoroutine(string fileName, bool preferCompositeUi, Action onSuccess = null)
         {
             string outPath = Path.Combine(AutoWorldBootstrapper.OutputDir, fileName);
             bool saved = false;
 
-            // Global Capture Hygiene: hide white mouse pointer, disable vanilla '+' crosshair, and suppress MotionBlur/DOF while settling stationary frames so Unity's temporal motion-vector buffer clears to ZERO velocity!
+            // Global Capture Hygiene: lock Zero-DOF & Zero-MotionBlur Harmony prefix, hide floating yellow stamina bar (m_staminaBar2Root), hide cursor & '+' crosshair!
             Cursor.visible = false;
+            CinemaCameraRig.SuppressPostFxBlur = true;
+            CinemaCameraRig.SuppressStaminaBar = true;
             CameraPostFxSnapshot postFxSnap = SuppressCameraMotionBlurAndDof();
             GameObject crosshairGo = null;
             bool prevCrosshairActive = false;
             bool prevCrosshairEnabled = false;
             Behaviour crosshairComp = null;
+            GameObject staminaBar2Go = null;
+            bool prevStaminaBar2Active = false;
             try
             {
                 if (Hud.instance != null && Hud.instance.m_crosshair != null)
@@ -1309,16 +1386,27 @@ namespace ValheimTrailerDirector.Staging
                     crosshairComp.enabled = false;
                     crosshairGo.SetActive(false);
                 }
+
+                if (Hud.instance != null)
+                {
+                    staminaBar2Go = ResolveUnityGameObject(Hud.instance.m_staminaBar2Root);
+                    if (staminaBar2Go != null)
+                    {
+                        prevStaminaBar2Active = staminaBar2Go.activeSelf;
+                        staminaBar2Go.SetActive(false);
+                    }
+                }
             }
             catch { }
 
             try
             {
-                // Settle 0.25s + 6 stationary frames with camera locked so Unity temporal motion vectors & post-FX clear completely
+                // Settle 0.25s + 6 stationary frames with camera & zero-DOF Harmony prefix locked so temporal motion vectors & indoor DOF clear completely
                 yield return new WaitForSecondsRealtime(0.25f);
                 for (int settleFrame = 0; settleFrame < 6; settleFrame++)
                 {
                     Cursor.visible = false;
+                    if (staminaBar2Go != null && staminaBar2Go.activeSelf) { try { staminaBar2Go.SetActive(false); } catch { } }
                     yield return null;
                 }
 
@@ -1333,6 +1421,7 @@ namespace ValheimTrailerDirector.Staging
                         Cursor.visible = false;
                         if (crosshairComp != null) { try { crosshairComp.enabled = false; } catch { } }
                         if (crosshairGo != null) { try { crosshairGo.SetActive(false); } catch { } }
+                        if (staminaBar2Go != null) { try { staminaBar2Go.SetActive(false); } catch { } }
                         yield return new WaitForEndOfFrame();
                         try
                         {
@@ -1397,9 +1486,16 @@ namespace ValheimTrailerDirector.Staging
             }
             finally
             {
+                CinemaCameraRig.SuppressPostFxBlur = false;
+                CinemaCameraRig.SuppressStaminaBar = false;
                 RestoreCameraMotionBlurAndDof(postFxSnap);
                 try
                 {
+                    if (staminaBar2Go != null)
+                    {
+                        staminaBar2Go.SetActive(prevStaminaBar2Active);
+                    }
+
                     if (crosshairGo != null)
                     {
                         crosshairGo.SetActive(prevCrosshairActive);
@@ -1861,34 +1957,417 @@ namespace ValheimTrailerDirector.Staging
             return bestPos;
         }
 
+        private static IEnumerator RelocateToLushMeadowsForestGladeCoroutine()
+        {
+            Player local = Player.m_localPlayer;
+            if (local == null)
+            {
+                yield break;
+            }
+
+            Vector3 spawnCenter = local.transform.position;
+            List<Vector3> matureTrees = CollectMatureMeadowsTreePositions();
+
+            // Scan 30-140m radius around spawn (plus current patch) for a flat sunlit Meadows glade with >= 6 mature Beech/Birch/Oak trees at 12-34m behind totem!
+            float[] radii = { 0f, 32f, 48f, 68f, 92f, 118f, 138f };
+            Vector3 bestCenter = spawnCenter;
+            Vector3 bestFwd = GetLocalPlayerForward();
+            float bestScore = float.NegativeInfinity;
+            int bestBackdropTrees = 0;
+
+            for (int ri = 0; ri < radii.Length; ri++)
+            {
+                float r = radii[ri];
+                int angleSteps = r < 1f ? 1 : 12;
+                for (int ai = 0; ai < angleSteps; ai++)
+                {
+                    float ang = (ai * (360f / angleSteps)) * Mathf.Deg2Rad;
+                    Vector3 cand = new Vector3(
+                        spawnCenter.x + Mathf.Sin(ang) * r,
+                        spawnCenter.y,
+                        spawnCenter.z + Mathf.Cos(ang) * r);
+
+                    if (WorldGenerator.instance != null &&
+                        WorldGenerator.instance.GetBiome(cand.x, cand.z) != Heightmap.Biome.Meadows)
+                    {
+                        continue;
+                    }
+
+                    float candY = SampleHeightAtXZ(cand.x, cand.z);
+                    if (candY < 31.8f || candY > 95f)
+                    {
+                        continue;
+                    }
+
+                    // Flatness check across +/- 6m patch
+                    float hN = SampleHeightAtXZ(cand.x, cand.z + 6f);
+                    float hS = SampleHeightAtXZ(cand.x, cand.z - 6f);
+                    float hE = SampleHeightAtXZ(cand.x + 6f, cand.z);
+                    float hW = SampleHeightAtXZ(cand.x - 6f, cand.z);
+                    float minH = Mathf.Min(candY, Mathf.Min(Mathf.Min(hN, hS), Mathf.Min(hE, hW)));
+                    float maxH = Mathf.Max(candY, Mathf.Max(Mathf.Max(hN, hS), Mathf.Max(hE, hW)));
+                    float slopeSpan = maxH - minH;
+                    if (slopeSpan > 2.6f)
+                    {
+                        continue;
+                    }
+
+                    bool isLoaded = ZNetScene.instance == null || ZNetScene.instance.IsAreaReady(cand);
+                    for (int fi = 0; fi < 8; fi++)
+                    {
+                        float fRad = (fi * 45f) * Mathf.Deg2Rad;
+                        Vector3 fwd = new Vector3(Mathf.Sin(fRad), 0f, Mathf.Cos(fRad));
+
+                        int backdropCount = 0;
+                        int closeCount = 0;
+                        for (int ti = 0; ti < matureTrees.Count; ti++)
+                        {
+                            Vector3 d = matureTrees[ti] - cand;
+                            d.y = 0f;
+                            float distSq = d.sqrMagnitude;
+                            if (distSq < 100f) // < 10m
+                            {
+                                closeCount++;
+                                continue;
+                            }
+
+                            if (distSq < 144f || distSq > 1156f) // 12..34m
+                            {
+                                continue;
+                            }
+
+                            float dist = Mathf.Sqrt(distSq);
+                            float dot = Vector3.Dot(d / dist, fwd);
+                            if (dot >= 0.18f)
+                            {
+                                backdropCount++;
+                            }
+                        }
+
+                        // Avoid camera sitting down in a pit behind a steep hill or looking straight into a sheer cliff
+                        float camGround = SampleHeightAtXZ(cand.x - fwd.x * 6.5f, cand.z - fwd.z * 6.5f);
+                        float hillPenalty = Mathf.Abs(camGround - candY) * 2.4f;
+                        float loadedBonus = isLoaded ? 14f : 0f;
+                        float score = Mathf.Min(backdropCount, 14) * 8.0f
+                            + (backdropCount >= 6 ? 24f : 0f)
+                            - slopeSpan * 6.0f
+                            - hillPenalty
+                            - closeCount * 1.5f
+                            + loadedBonus
+                            - (r > 1f ? r * 0.04f : 0f);
+
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            bestCenter = new Vector3(cand.x, candY + 0.08f, cand.z);
+                            bestFwd = fwd;
+                            bestBackdropTrees = backdropCount;
+                        }
+                    }
+                }
+            }
+
+            Quaternion targetRot = Quaternion.LookRotation(bestFwd, Vector3.up);
+            float moveDist = Vector3.Distance(new Vector3(spawnCenter.x, 0f, spawnCenter.z), new Vector3(bestCenter.x, 0f, bestCenter.z));
+            LogInfo($"[Screenshots] Meadows forest glade scan selected {bestCenter} (dist={moveDist:F1}m, backdropMatureTrees={bestBackdropTrees}, score={bestScore:F1}).");
+
+            if (moveDist > 68f || (ZNetScene.instance != null && !ZNetScene.instance.IsAreaReady(bestCenter)))
+            {
+                yield return StreamAndPlaceOnGroundCoroutine(bestCenter, targetRot);
+                yield return WaitForClearScreenAndSettle(1.0f, 12.0f);
+            }
+            else if (moveDist > 1.5f)
+            {
+                Vector3 grounded = ResolveGroundNear(bestCenter);
+                try { local.TeleportTo(grounded, targetRot, false); } catch { }
+                local.transform.position = grounded;
+                local.transform.rotation = targetRot;
+                if (local.m_body != null)
+                {
+                    local.m_body.position = grounded;
+                    local.m_body.linearVelocity = Vector3.zero;
+                    local.m_body.angularVelocity = Vector3.zero;
+                }
+                Physics.SyncTransforms();
+                yield return new WaitForSecondsRealtime(0.45f);
+            }
+            else
+            {
+                local.transform.rotation = targetRot;
+                Physics.SyncTransforms();
+            }
+        }
+
+        private static List<Vector3> CollectMatureMeadowsTreePositions()
+        {
+            List<Vector3> result = new List<Vector3>(128);
+            try
+            {
+                TreeBase[] trees = UnityEngine.Object.FindObjectsByType<TreeBase>(FindObjectsSortMode.None);
+                for (int i = 0; i < trees.Length; i++)
+                {
+                    TreeBase t = trees[i];
+                    if (t == null || t.gameObject == null || !t.gameObject.activeInHierarchy) continue;
+                    string n = t.gameObject.name;
+                    if (n.IndexOf("Sapling", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Small", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Stub", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+
+                    if (n.IndexOf("Beech", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Birch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Oak", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        result.Add(t.transform.position);
+                    }
+                }
+            }
+            catch { }
+
+            return result;
+        }
+
+        private static float SampleHeightAtXZ(float x, float z)
+        {
+            if (ZoneSystem.instance != null &&
+                ZoneSystem.instance.GetGroundHeight(new Vector3(x, 0f, z), out float gz))
+            {
+                return gz;
+            }
+
+            if (WorldGenerator.instance != null)
+            {
+                return WorldGenerator.instance.GetHeight(x, z);
+            }
+
+            return 35f;
+        }
+
+        private static void ClearSmallFoliageAndSaplings(Vector3 center, float radius)
+        {
+            try
+            {
+                float rSq = radius * radius;
+                Pickable[] pickables = UnityEngine.Object.FindObjectsByType<Pickable>(FindObjectsSortMode.None);
+                for (int i = 0; i < pickables.Length; i++)
+                {
+                    if (pickables[i] != null && (pickables[i].transform.position - center).sqrMagnitude <= rSq)
+                    {
+                        pickables[i].gameObject.SetActive(false);
+                    }
+                }
+
+                Destructible[] dests = UnityEngine.Object.FindObjectsByType<Destructible>(FindObjectsSortMode.None);
+                for (int i = 0; i < dests.Length; i++)
+                {
+                    if (dests[i] == null || dests[i].gameObject == null) continue;
+                    if ((dests[i].transform.position - center).sqrMagnitude > rSq) continue;
+                    string n = dests[i].gameObject.name;
+                    if (n.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Sapling", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Small", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Stub", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Shrub", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Fern", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Hazel", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Berry", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        dests[i].gameObject.SetActive(false);
+                    }
+                }
+
+                Renderer[] rends = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                for (int i = 0; i < rends.Length; i++)
+                {
+                    if (rends[i] == null || rends[i].gameObject == null) continue;
+                    if ((rends[i].transform.position - center).sqrMagnitude > rSq) continue;
+                    Transform root = rends[i].transform.root;
+                    if (root == null) continue;
+                    string rn = root.name;
+                    if (rn.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Shrub", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Sapling", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Beech_small", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Fern", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Stub", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Stump", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Sprout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Hazel", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Raspberry", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rn.IndexOf("Blueberry", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        root.gameObject.SetActive(false);
+                    }
+                }
+
+                Physics.SyncTransforms();
+            }
+            catch { }
+        }
+
+        private static void EnsureGladeMatureTreeBackdrop(Vector3 totemPos, Vector3 fwd, Vector3 right, int minMatureCount)
+        {
+            try
+            {
+                List<Vector3> mature = CollectMatureMeadowsTreePositions();
+                int count = 0;
+                for (int i = 0; i < mature.Count; i++)
+                {
+                    Vector3 d = mature[i] - totemPos;
+                    d.y = 0f;
+                    float distSq = d.sqrMagnitude;
+                    if (distSq < 144f || distSq > 1156f) continue;
+                    float dot = Vector3.Dot(d.normalized, fwd);
+                    if (dot >= 0.15f)
+                    {
+                        count++;
+                    }
+                }
+
+                if (count >= minMatureCount)
+                {
+                    return;
+                }
+
+                // Supplement lush tree-canopied Meadows forest glade rim at 15-28m behind totem if spawn seed is sparse
+                (float fwdM, float rightM, string prefab)[] arcSlots =
+                {
+                    (16.5f, -11.5f, "Beech1"),
+                    (18.0f,  -4.5f, "Birch1"),
+                    (22.5f,   2.5f, "Oak1"),
+                    (17.5f,  10.5f, "Beech1"),
+                    (25.0f, -14.0f, "Birch2"),
+                    (26.5f,   8.0f, "Beech1"),
+                    (21.0f, -18.5f, "Oak1"),
+                    (23.5f,  16.5f, "Birch1")
+                };
+
+                for (int i = 0; i < arcSlots.Length && count < minMatureCount + 2; i++)
+                {
+                    Vector3 pos = ResolveGroundNear(totemPos + fwd * arcSlots[i].fwdM + right * arcSlots[i].rightM);
+                    if (pos.y < 31.2f) continue;
+                    GameObject tree = SpawnStagePrefab(arcSlots[i].prefab, pos, Quaternion.Euler(0f, (i * 57f) % 360f, 0f));
+                    if (tree != null)
+                    {
+                        count++;
+                    }
+                }
+            }
+            catch { }
+        }
+
         private static void StagePropHuntMeadowsCampVignette(Vector3 center, Vector3 fwd, Vector3 right)
         {
             try
             {
+                float SampleGround(Vector3 worldPos, float fallbackY)
+                {
+                    if (ZoneSystem.instance != null &&
+                        ZoneSystem.instance.GetGroundHeight(worldPos, out float gH))
+                    {
+                        return gH;
+                    }
+                    return fallbackY;
+                }
+
+                Vector3 GroundPiece(Vector3 worldPos, float sinkOffset = -0.02f)
+                {
+                    float gy = SampleGround(worldPos, center.y);
+                    return new Vector3(worldPos.x, gy + sinkOffset, worldPos.z);
+                }
+
                 Quaternion facingCam = Quaternion.LookRotation(-fwd, Vector3.up);
                 Quaternion sideRight = Quaternion.LookRotation(-right, Vector3.up);
-                Quaternion angledLeft = Quaternion.LookRotation((-fwd + right * 0.45f).normalized, Vector3.up);
+                Quaternion shedRot = Quaternion.LookRotation((-fwd + right * 0.36f).normalized, Vector3.up);
+                Vector3 sRight = shedRot * Vector3.right;
+                Vector3 sFwd = shedRot * Vector3.forward;
 
-                // Rustic wooden hut backdrop (back-left mid-ground) so OpenWorldMeadows unmistakably reads as a Meadows village camp
-                Vector3 hutBase = ResolveGroundNear(center + fwd * 7.6f - right * 3.2f);
-                SpawnStagePrefab("wood_floor", hutBase, angledLeft);
-                SpawnStagePrefab("wood_floor", hutBase + (angledLeft * Vector3.right) * 2.0f, angledLeft);
-                SpawnStagePrefab("wood_wall", hutBase + (angledLeft * Vector3.forward) * 1.0f, angledLeft);
-                SpawnStagePrefab("wood_wall", hutBase + (angledLeft * Vector3.forward) * 1.0f + (angledLeft * Vector3.right) * 2.0f, angledLeft);
-                SpawnStagePrefab("wood_wall_half", hutBase + (angledLeft * Vector3.left) * 1.0f, angledLeft * Quaternion.Euler(0f, 90f, 0f));
-                SpawnStagePrefab("wood_roof", hutBase + Vector3.up * 2.05f + (angledLeft * Vector3.forward) * 0.2f, angledLeft);
-                SpawnStagePrefab("wood_roof", hutBase + Vector3.up * 2.05f + (angledLeft * Vector3.forward) * 0.2f + (angledLeft * Vector3.right) * 2.0f, angledLeft);
+                // Grounded pitched-roof timber homestead shed anchored to a single flat shedBaseY = GetGroundHeight(shedCenter),
+                // backed by sunken wood_pole2 foundation piers extending well below shedBaseY - 0.8m into any slope so ZERO timber beams ever float!
+                Vector3 shedCenterXZ = center + fwd * 8.2f - right * 3.1f;
+                float shedBaseY = SampleGround(shedCenterXZ, center.y);
+                Vector3 shedCenter = new Vector3(shedCenterXZ.x, shedBaseY, shedCenterXZ.z);
+                Vector3 hutBase = shedCenter - sRight * 1.0f + sFwd * 1.0f;
 
-                // Recognizable rustic camp props: wooden fence segments, barrels, wood stack, bench & companion beehive stand!
-                SpawnStagePrefab("wood_fence", ResolveGroundNear(center + fwd * 4.4f - right * 3.6f), facingCam * Quaternion.Euler(0f, 18f, 0f));
-                SpawnStagePrefab("wood_fence", ResolveGroundNear(center + fwd * 5.0f - right * 1.2f), facingCam * Quaternion.Euler(0f, 8f, 0f));
-                SpawnStagePrefab("wood_fence", ResolveGroundNear(center + fwd * 5.2f + right * 4.2f), facingCam * Quaternion.Euler(0f, -15f, 0f));
-                SpawnStagePrefab("piece_beehive", ResolveGroundNear(center + fwd * 3.5f - right * 2.8f), facingCam * Quaternion.Euler(0f, 22f, 0f));
-                SpawnStagePrefab("piece_beehive", ResolveGroundNear(center + fwd * 4.0f + right * 3.4f), facingCam * Quaternion.Euler(0f, -28f, 0f));
-                SpawnStagePrefab("piece_chest_barrel", ResolveGroundNear(center + fwd * 3.8f - right * 1.7f), facingCam);
-                SpawnStagePrefab("piece_chest_barrel", ResolveGroundNear(center + fwd * 4.5f + right * 0.6f), facingCam);
-                SpawnStagePrefab("wood_stack", ResolveGroundNear(center + fwd * 3.4f + right * 4.4f), sideRight);
-                SpawnStagePrefab("wood_bench", ResolveGroundNear(center + fwd * 2.8f - right * 3.8f), facingCam * Quaternion.Euler(0f, 35f, 0f));
+                void SpawnGroundedShedPiece(string prefabName, Vector3 localOffset, Quaternion rot, bool supportIfAboveSlope = false)
+                {
+                    Vector3 piecePos = hutBase + localOffset;
+                    float pieceGroundY = SampleGround(piecePos, shedBaseY);
+                    SpawnStagePrefab(prefabName, piecePos, rot);
+                    if (supportIfAboveSlope && piecePos.y - pieceGroundY > 0.12f)
+                    {
+                        float pierTopBaseY = shedBaseY - 1.85f; // wood_pole2 is 2m tall from bottom pivot -> meets floor cleanly while extending > 0.8m below shedBaseY!
+                        SpawnStagePrefab("wood_pole2", new Vector3(piecePos.x, pierTopBaseY, piecePos.z), shedRot);
+                        if (pieceGroundY < pierTopBaseY + 0.15f)
+                        {
+                            SpawnStagePrefab("wood_pole2", new Vector3(piecePos.x, pieceGroundY - 0.35f, piecePos.z), shedRot);
+                        }
+                    }
+                }
+
+                // Sunken wood_pole2 foundation piers around all 8 perimeter support vertices (always extending deep below shedBaseY - 0.8m!)
+                Vector3[] pierOffsets =
+                {
+                    -sRight * 1.0f + sFwd * 1.0f,
+                     sRight * 1.0f + sFwd * 1.0f,
+                     sRight * 3.0f + sFwd * 1.0f,
+                    -sRight * 1.0f - sFwd * 1.0f,
+                     sRight * 3.0f - sFwd * 1.0f,
+                    -sRight * 1.0f - sFwd * 3.0f,
+                     sRight * 1.0f - sFwd * 3.0f,
+                     sRight * 3.0f - sFwd * 3.0f
+                };
+                for (int i = 0; i < pierOffsets.Length; i++)
+                {
+                    Vector3 pierXZ = hutBase + pierOffsets[i];
+                    float pierGroundY = SampleGround(pierXZ, shedBaseY);
+                    float upperPierY = shedBaseY - 1.85f; // bottom sits 1.85m below shedBaseY (well below shedBaseY - 0.8m), top seats into floor framing
+                    SpawnStagePrefab("wood_pole2", new Vector3(pierXZ.x, upperPierY, pierXZ.z), shedRot);
+                    if (pierGroundY < upperPierY + 0.15f)
+                    {
+                        SpawnStagePrefab("wood_pole2", new Vector3(pierXZ.x, pierGroundY - 0.35f, pierXZ.z), shedRot);
+                    }
+                }
+
+                // 2x2 timber plank base (flat at shedBaseY, verified against live terrain height per piece)
+                SpawnGroundedShedPiece("wood_floor", Vector3.zero, shedRot, supportIfAboveSlope: true);
+                SpawnGroundedShedPiece("wood_floor", sRight * 2.0f, shedRot, supportIfAboveSlope: true);
+                SpawnGroundedShedPiece("wood_floor", -sFwd * 2.0f, shedRot, supportIfAboveSlope: true);
+                SpawnGroundedShedPiece("wood_floor", -sFwd * 2.0f + sRight * 2.0f, shedRot, supportIfAboveSlope: true);
+                // Back, left & right timber walls + front porch corner posts
+                SpawnGroundedShedPiece("wood_wall", -sFwd * 3.0f, shedRot);
+                SpawnGroundedShedPiece("wood_wall", -sFwd * 3.0f + sRight * 2.0f, shedRot);
+                SpawnGroundedShedPiece("wood_wall", -sRight * 1.0f, shedRot * Quaternion.Euler(0f, 90f, 0f));
+                SpawnGroundedShedPiece("wood_wall", -sRight * 1.0f - sFwd * 2.0f, shedRot * Quaternion.Euler(0f, 90f, 0f));
+                SpawnGroundedShedPiece("wood_wall", sRight * 3.0f, shedRot * Quaternion.Euler(0f, 90f, 0f));
+                SpawnGroundedShedPiece("wood_wall", sRight * 3.0f - sFwd * 2.0f, shedRot * Quaternion.Euler(0f, 90f, 0f));
+                SpawnGroundedShedPiece("wood_pole2", -sRight * 1.0f + sFwd * 1.0f, shedRot);
+                SpawnGroundedShedPiece("wood_pole2", sRight * 3.0f + sFwd * 1.0f, shedRot);
+                // Full dual-slope pitched timber roof + ridge beam so silhouette reads as a complete grounded homestead shed!
+                SpawnGroundedShedPiece("wood_roof", Vector3.up * 2.05f + sFwd * 0.2f, shedRot);
+                SpawnGroundedShedPiece("wood_roof", Vector3.up * 2.05f + sFwd * 0.2f + sRight * 2.0f, shedRot);
+                SpawnGroundedShedPiece("wood_roof", Vector3.up * 2.05f - sFwd * 1.8f, shedRot * Quaternion.Euler(0f, 180f, 0f));
+                SpawnGroundedShedPiece("wood_roof", Vector3.up * 2.05f - sFwd * 1.8f + sRight * 2.0f, shedRot * Quaternion.Euler(0f, 180f, 0f));
+                SpawnGroundedShedPiece("wood_roof_top", Vector3.up * 3.05f - sFwd * 0.8f, shedRot);
+                SpawnGroundedShedPiece("wood_roof_top", Vector3.up * 3.05f - sFwd * 0.8f + sRight * 2.0f, shedRot);
+
+                // Split-rail fence sampled directly from ZoneSystem.instance.GetGroundHeight per piece!
+                SpawnStagePrefab("wood_fence", GroundPiece(center + fwd * 4.8f - right * 4.2f, -0.04f), facingCam * Quaternion.Euler(0f, 16f, 0f));
+                SpawnStagePrefab("wood_fence", GroundPiece(center + fwd * 5.2f - right * 1.6f, -0.04f), facingCam * Quaternion.Euler(0f, 6f, 0f));
+                SpawnStagePrefab("wood_fence", GroundPiece(center + fwd * 5.5f + right * 1.2f, -0.04f), facingCam * Quaternion.Euler(0f, -4f, 0f));
+                SpawnStagePrefab("wood_fence", GroundPiece(center + fwd * 5.6f + right * 4.4f, -0.04f), facingCam * Quaternion.Euler(0f, -14f, 0f));
+
+                // 2 companion beehives sampled directly onto Meadows ground (cleanly separated from local player's Disguised: Beehive at center!)
+                SpawnStagePrefab("piece_beehive", GroundPiece(center + fwd * 2.35f - right * 2.25f, -0.02f), facingCam * Quaternion.Euler(0f, 22f, 0f));
+                SpawnStagePrefab("piece_beehive", GroundPiece(center + fwd * 3.35f - right * 0.95f, -0.02f), facingCam * Quaternion.Euler(0f, -16f, 0f));
+
+                // Oak barrels, stacked woodpile & rustic bench each seated directly on live GetGroundHeight!
+                SpawnStagePrefab("piece_chest_barrel", GroundPiece(center + fwd * 4.1f - right * 2.4f, -0.02f), facingCam);
+                SpawnStagePrefab("piece_chest_barrel", GroundPiece(center + fwd * 4.3f - right * 1.6f, -0.02f), facingCam * Quaternion.Euler(0f, 40f, 0f));
+                SpawnStagePrefab("wood_stack", GroundPiece(center + fwd * 4.4f + right * 0.4f, -0.02f), sideRight);
+                SpawnStagePrefab("wood_bench", GroundPiece(center + fwd * 3.1f - right * 3.7f, -0.02f), facingCam * Quaternion.Euler(0f, 32f, 0f));
             }
             catch (Exception ex)
             {
@@ -1933,7 +2412,7 @@ namespace ValheimTrailerDirector.Staging
                         Type bt = firstBot.GetType();
                         bt.GetField("Position", BindingFlags.Public | BindingFlags.Instance)?.SetValue(firstBot, seekerPos);
                         bt.GetField("Yaw", BindingFlags.Public | BindingFlags.Instance)?.SetValue(firstBot, yawDeg);
-                        bt.GetField("TargetWaypoint", BindingFlags.Public | BindingFlags.Instance)?.SetValue(firstBot, seekerPos + (lookDir.sqrMagnitude > 0.01f ? lookDir.normalized * 2.0f : Vector3.forward * 2.0f));
+                        bt.GetField("TargetWaypoint", BindingFlags.Public | BindingFlags.Instance)?.SetValue(firstBot, seekerPos + (lookDir.sqrMagnitude > 0.01f ? lookDir.normalized * 1.5f : Vector3.forward * 1.5f));
                         object idObj = bt.GetField("BotId", BindingFlags.Public | BindingFlags.Instance)?.GetValue(firstBot);
                         if (idObj is int id) firstBotId = id;
                     }
@@ -1977,9 +2456,69 @@ namespace ValheimTrailerDirector.Staging
                             rootGo.SetActive(true);
                             rootGo.transform.position = seekerPos;
                             rootGo.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+                            // Equip armored Seeker Viking cleanly with Torch (left) + AxeIron (right) scanning toward the beehives!
+                            VisEquipment ve = rootGo.GetComponentInChildren<VisEquipment>(true);
+                            if (ve != null)
+                            {
+                                try
+                                {
+                                    ve.m_isPlayer = true;
+                                    ve.SetHelmetItem(StringExtensionMethods.GetStableHashCode("HelmetIron"));
+                                    ve.SetChestItem(StringExtensionMethods.GetStableHashCode("ArmorIronChest"));
+                                    ve.SetLegItem(StringExtensionMethods.GetStableHashCode("ArmorIronLegs"));
+                                    ve.SetShoulderItem(StringExtensionMethods.GetStableHashCode("CapeLox"), 0, 1);
+                                    ve.SetLeftItem(StringExtensionMethods.GetStableHashCode("Torch"), 0, 1);
+                                    ve.SetRightItem(StringExtensionMethods.GetStableHashCode("AxeIron"), 1);
+                                    ve.UpdateVisuals();
+                                }
+                                catch { }
+                            }
+
+                            Animator anim = rootGo.GetComponentInChildren<Animator>(true);
+                            if (anim != null && anim.isActiveAndEnabled)
+                            {
+                                try
+                                {
+                                    anim.SetFloat("forward_speed", 0f);
+                                    anim.SetFloat("sideway_speed", 0f);
+                                    anim.SetFloat("turn_speed", 0f);
+                                    anim.SetBool("onGround", true);
+                                    anim.Play("Movement", 0, 0f);
+                                    anim.Update(0f);
+                                }
+                                catch { }
+                            }
                         }
                     }
                 }
+
+                // Ensure PropHuntState / MatchStateMachine accurately reports Seekers >= 1 while a live Seeker bot is actively patrolling!
+                try
+                {
+                    Type msmType = FindLoadedType("ValheimPropHunt.Match.MatchStateMachine");
+                    if (msmType != null)
+                    {
+                        MethodInfo updateCountsMi = msmType.GetMethod("UpdateAliveCountsFromServerParticipants", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                        updateCountsMi?.Invoke(null, null);
+                    }
+
+                    Type phStateType = FindLoadedType("ValheimPropHunt.Core.PropHuntState");
+                    if (phStateType != null)
+                    {
+                        PropertyInfo pSeekers = phStateType.GetProperty("SeekersCount", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+                            ?? phStateType.GetProperty("SeekerCount", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                        if (pSeekers != null && pSeekers.CanRead && pSeekers.CanWrite && pSeekers.PropertyType == typeof(int))
+                        {
+                            int cur = (int)pSeekers.GetValue(null);
+                            if (cur < 1)
+                            {
+                                pSeekers.SetValue(null, Math.Max(1, serverBots != null ? serverBots.Count : 1));
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
             catch (Exception ex)
             {
@@ -1987,7 +2526,13 @@ namespace ValheimTrailerDirector.Staging
             }
         }
 
-        private static void SpreadOverlappingGuessWhoNpcs(Vector3 hallOrigin, float hallFloorY, float minSeparationMeters = 1.65f)
+        private static void SpreadOverlappingGuessWhoNpcs(
+            Vector3 hallOrigin,
+            float hallFloorY,
+            float minSeparationMeters = 1.65f,
+            Vector3? excludeCamPos = null,
+            Vector3? excludeCamFwd = null,
+            float foregroundConeRadius = 3.8f)
         {
             try
             {
@@ -2014,11 +2559,40 @@ namespace ValheimTrailerDirector.Staging
 
                 if (entries.Count < 2) return;
 
+                // Push any GuessWho NPCs out of the bottom-left/bottom-right 3.8m foreground corner cones so 12-14 cleanly spaced villagers read crisply around the banquet tables & hearths!
+                if (excludeCamPos.HasValue)
+                {
+                    Vector3 cPos = excludeCamPos.Value;
+                    Vector3 cFwd = excludeCamFwd ?? Vector3.right;
+                    cFwd.y = 0f;
+                    if (cFwd.sqrMagnitude < 0.001f) cFwd = Vector3.right;
+                    cFwd.Normalize();
+                    Vector3 cRight = Vector3.Cross(Vector3.up, cFwd).normalized;
+                    float coneSq = foregroundConeRadius * foregroundConeRadius;
+
+                    for (int i = 0; i < entries.Count; i++)
+                    {
+                        Vector3 p = entries[i].Pos;
+                        Vector3 delta = new Vector3(p.x - cPos.x, 0f, p.z - cPos.z);
+                        float along = Vector3.Dot(delta, cFwd);
+                        float lateral = Mathf.Abs(Vector3.Dot(delta, cRight));
+                        bool inCornerCone = delta.sqrMagnitude < coneSq || (along < foregroundConeRadius + 1.4f && lateral > 1.0f);
+                        if (inCornerCone)
+                        {
+                            // Relocate cleanly into the mid-nave banquet aisles (X in [-3.8..+8.5], Z in [-6.5..+6.5])
+                            float side = (i % 2 == 0) ? -1f : 1f;
+                            float aisleX = hallOrigin.x - 2.8f + ((i * 2.15f) % 10.8f);
+                            float aisleZ = hallOrigin.z + side * (2.6f + ((i / 2) % 3) * 1.45f);
+                            entries[i] = (entries[i].Id, entries[i].Visual, entries[i].Root, new Vector3(aisleX, hallFloorY + 0.05f, aisleZ));
+                        }
+                    }
+                }
+
                 Vector3 localPos = Player.m_localPlayer != null ? Player.m_localPlayer.transform.position : new Vector3(9999f, 0f, 9999f);
                 float minSepSq = minSeparationMeters * minSeparationMeters;
 
-                // Iterative XZ relaxation so ZERO GuessWho Vikings clip within 1.65m of each other (or the local hero!)
-                for (int pass = 0; pass < 5; pass++)
+                // Iterative XZ relaxation so ZERO GuessWho Vikings clip within minSeparationMeters of each other (or the local hero!)
+                for (int pass = 0; pass < 6; pass++)
                 {
                     bool movedAny = false;
                     for (int i = 0; i < entries.Count; i++)
@@ -2033,6 +2607,19 @@ namespace ValheimTrailerDirector.Staging
                             pi.x = localPos.x + dir.x * (minSeparationMeters + 0.1f);
                             pi.z = localPos.z + dir.z * (minSeparationMeters + 0.1f);
                             movedAny = true;
+                        }
+
+                        // Keep out of foreground camera corner cones across relaxation passes too
+                        if (excludeCamPos.HasValue)
+                        {
+                            Vector3 cPos = excludeCamPos.Value;
+                            float dxC = pi.x - cPos.x;
+                            float dzC = pi.z - cPos.z;
+                            if (dxC * dxC + dzC * dzC < foregroundConeRadius * foregroundConeRadius || pi.x < hallOrigin.x - 4.4f)
+                            {
+                                pi.x = Mathf.Max(pi.x, hallOrigin.x - 4.2f);
+                                movedAny = true;
+                            }
                         }
 
                         for (int j = i + 1; j < entries.Count; j++)
@@ -2056,8 +2643,9 @@ namespace ValheimTrailerDirector.Staging
                         }
 
                         // Clamp inside VikingGreatHall interior & push outside central hearth/table footprints
-                        float lx = Mathf.Clamp(pi.x - hallOrigin.x, -12.6f, 12.6f);
-                        float lz = Mathf.Clamp(pi.z - hallOrigin.z, -8.6f, 8.6f);
+                        float minLx = excludeCamPos.HasValue ? -4.2f : -12.6f;
+                        float lx = Mathf.Clamp(pi.x - hallOrigin.x, minLx, 12.2f);
+                        float lz = Mathf.Clamp(pi.z - hallOrigin.z, -8.2f, 8.2f);
                         if (pushOutMi != null)
                         {
                             object[] args = { lx, lz, 0f, 0f };
@@ -2235,12 +2823,79 @@ namespace ValheimTrailerDirector.Staging
             }
         }
 
-        private static bool TryStageFjordKeepAstrolabeCourtyard(out Vector3 focusPoint, out float preferredCamYaw, List<MonoBehaviour> frozenOut)
+        private static void ForceAllTttBotsInnocentAndClearFellowTraitorUi()
         {
-            focusPoint = GetLocalPlayerCenter();
-            preferredCamYaw = GetLocalPlayerYaw() + 28f;
             try
             {
+                Type rsmType = FindLoadedType("ValheimTTT.Server.RoundStateMachine");
+                Type roleEnum = FindLoadedType("ValheimTTT.Core.TttRole");
+                if (rsmType != null && roleEnum != null)
+                {
+                    object fsm = rsmType.GetProperty("Instance", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+                    if (fsm != null)
+                    {
+                        object innocentRole = Enum.Parse(roleEnum, "Innocent");
+                        FieldInfo fSessions = rsmType.GetField("_sessions", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        MethodInfo forceRoleMi = rsmType.GetMethod("ForceSetRole", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        if (fSessions?.GetValue(fsm) is IDictionary sessions && forceRoleMi != null)
+                        {
+                            List<ulong> botIds = new List<ulong>(12);
+                            foreach (DictionaryEntry de in sessions)
+                            {
+                                object sess = de.Value;
+                                if (sess == null) continue;
+                                Type st = sess.GetType();
+                                bool isBot = (st.GetProperty("IsBot", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(sess) as bool?) ?? false;
+                                if (!isBot) continue;
+                                object sidObj = st.GetProperty("SteamId", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(sess);
+                                if (sidObj is ulong sid && sid != 0UL)
+                                {
+                                    botIds.Add(sid);
+                                }
+                            }
+
+                            for (int i = 0; i < botIds.Count; i++)
+                            {
+                                object[] args = { botIds[i], innocentRole, string.Empty };
+                                try { forceRoleMi.Invoke(fsm, args); } catch { }
+                            }
+
+                            LogInfo($"[Screenshots] Forced {botIds.Count} TTT bots to TttRole.Innocent so local hero is genuinely the lone Traitor.");
+                        }
+                    }
+                }
+
+                // Belt-and-suspenders UI sync: ensure zero stale fellow-traitor bot IDs remain in client HUD/reticle/radar/scoreboard sets!
+                (string TypeName, string FieldName)[] fellowSets =
+                {
+                    ("ValheimTTT.UI.TttHudOverlay", "FellowTraitorIds"),
+                    ("ValheimTTT.UI.ReticleHealthBracketPatches", "FellowTraitorIds"),
+                    ("ValheimTTT.UI.TttTacticalRadar", "FellowTraitorIds"),
+                    ("ValheimTTT.UI.ScoreboardModal", "FellowTraitors")
+                };
+                for (int i = 0; i < fellowSets.Length; i++)
+                {
+                    Type uiType = FindLoadedType(fellowSets[i].TypeName);
+                    if (uiType == null) continue;
+                    object setObj = uiType.GetField(fellowSets[i].FieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+                    setObj?.GetType().GetMethod("Clear", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null)?.Invoke(setObj, null);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] ForceAllTttBotsInnocentAndClearFellowTraitorUi warning: {ex.Message}");
+            }
+        }
+
+        private static bool TryStageFjordKeepAstrolabeCourtyard(out Vector3 camPos, out Vector3 lookTarget, List<MonoBehaviour> frozenOut)
+        {
+            camPos = GetLocalPlayerCenter() + new Vector3(6.8f, 2.25f, -5.2f);
+            lookTarget = GetLocalPlayerCenter() + Vector3.up * 1.45f;
+            try
+            {
+                // Force ALL FjordKeep bots to TttRole.Innocent so "You are the lone Traitor" is 100% accurate and ZERO red [T] Bot tag appears!
+                ForceAllTttBotsInnocentAndClearFellowTraitorUi();
+
                 Transform astrolabe = null;
                 Transform[] all = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None);
                 for (int i = 0; i < all.Length; i++)
@@ -2258,7 +2913,7 @@ namespace ValheimTrailerDirector.Staging
                     return false;
                 }
 
-                // Resolve courtyard stone floor right beside the glowing blue Detective Astrolabe
+                // Resolve courtyard stone floor right beside the glowing blue Detective Astrolabe (ignoring barrels/torches/braziers!)
                 Vector3 astroPos = astrolabe.position;
                 float floorY = astroPos.y - 0.98f;
                 if (Physics.Raycast(new Vector3(astroPos.x + 2.4f, astroPos.y + 3.0f, astroPos.z + 1.5f), Vector3.down, out RaycastHit floorHit, 8.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -2268,34 +2923,146 @@ namespace ValheimTrailerDirector.Staging
 
                 Vector3 astroFloor = new Vector3(astroPos.x, floorY, astroPos.z);
 
-                // Position hero Traitor Viking in courtyard foreground-right of astrolabe looking across the torchlit courtyard
-                Player local = Player.m_localPlayer;
-                Vector3 heroPos = new Vector3(astroFloor.x + 2.85f, floorY + 0.08f, astroFloor.z + 1.65f);
-                if (local != null)
+                // Collect all nearby corner barrel clusters & courtyard torches/braziers so every grounded bot stays >= 2.6m clear of them!
+                List<Vector3> courtyardObstacles = new List<Vector3>(32);
+                for (int i = 0; i < all.Length; i++)
                 {
-                    local.transform.position = heroPos;
-                    Vector3 toAstro = astroFloor - heroPos;
-                    toAstro.y = 0f;
-                    if (toAstro.sqrMagnitude > 0.01f)
+                    Transform tf = all[i];
+                    if (tf == null || tf.gameObject == null || !tf.gameObject.activeInHierarchy) continue;
+                    if ((tf.position - astroFloor).sqrMagnitude > 484f) continue; // within 22m
+                    string n = tf.name;
+                    if (n.IndexOf("barrel", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("torch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("brazier", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        local.transform.rotation = Quaternion.LookRotation(toAstro.normalized, Vector3.up);
-                    }
-                    if (local.m_body != null)
-                    {
-                        local.m_body.position = heroPos;
-                        local.m_body.linearVelocity = Vector3.zero;
-                        local.m_body.angularVelocity = Vector3.zero;
+                        courtyardObstacles.Add(new Vector3(tf.position.x, floorY, tf.position.z));
                     }
                 }
 
-                // Position 3 armored Viking bots cleanly across the torchlit FjordKeep courtyard near the glowing blue astrolabe!
+                // Pick a 37-39° diagonal courtyard camera (NE -> SW preferred so both banner-and-buttress-dressed west & south keep walls + darkwood arch frame cleanly in perspective, NEVER flat into a blank wall!)
+                Vector3 candNe = astroFloor + new Vector3(7.45f, 2.20f, -5.75f); // atan2(5.75, 7.45) = 37.66° diagonal!
+                Vector3 candSe = astroFloor + new Vector3(7.25f, 2.20f, 5.45f);  // atan2(5.45, 7.25) = 36.93° diagonal!
+                Vector3 astroEye = astroFloor + Vector3.up * 1.45f;
+                bool useNe = IsLineOfSightClean(candNe, astroEye) || !IsLineOfSightClean(candSe, astroEye);
+                camPos = useNe ? candNe : candSe;
+
+                Vector3 camFwd = astroFloor - camPos;
+                camFwd.y = 0f;
+                if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.left;
+                camFwd.Normalize();
+                Vector3 camRight = Vector3.Cross(Vector3.up, camFwd).normalized;
+                lookTarget = astroFloor + camRight * 0.35f + Vector3.up * 1.48f;
+
+                Vector3 courtyardCenter = astroFloor + new Vector3(6.2f, 0f, useNe ? -1.0f : 1.0f);
+
+                bool IsPropObstacleCollider(Collider col)
+                {
+                    if (col == null || col.isTrigger) return true;
+                    if (col.GetComponentInParent<Player>() != null || col.GetComponentInParent<Character>() != null) return true;
+                    Transform t = col.transform;
+                    while (t != null)
+                    {
+                        string cn = t.name;
+                        if (cn.IndexOf("barrel", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            cn.IndexOf("chest", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            cn.IndexOf("torch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            cn.IndexOf("brazier", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            cn.IndexOf("Astrolabe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            cn.IndexOf("Pedestal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            cn.IndexOf("TttBotAvatar", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            return true;
+                        }
+                        t = t.parent;
+                    }
+                    return false;
+                }
+
+                Vector3 EnsureClearOfBarrelsAndTorches(Vector3 candidate, float minClearanceMeters)
+                {
+                    Vector3 p = new Vector3(candidate.x, floorY, candidate.z);
+                    float minSq = minClearanceMeters * minClearanceMeters;
+                    for (int pass = 0; pass < 6; pass++)
+                    {
+                        bool nudged = false;
+                        for (int oi = 0; oi < courtyardObstacles.Count; oi++)
+                        {
+                            Vector3 d = p - courtyardObstacles[oi];
+                            d.y = 0f;
+                            float dSq = d.sqrMagnitude;
+                            if (dSq < minSq)
+                            {
+                                Vector3 away = dSq > 0.001f ? d.normalized : (courtyardCenter - p).normalized;
+                                if (away.sqrMagnitude < 0.001f) away = Vector3.right;
+                                float dist = Mathf.Sqrt(dSq);
+                                p += away * (minClearanceMeters - dist + 0.12f);
+                                nudged = true;
+                            }
+                        }
+
+                        // Keep clear of the Astrolabe pedestal itself (>= 2.1m)
+                        Vector3 da = p - astroFloor;
+                        da.y = 0f;
+                        if (da.sqrMagnitude < 4.41f)
+                        {
+                            Vector3 awayA = da.sqrMagnitude > 0.001f ? da.normalized : Vector3.right;
+                            p = astroFloor + awayA * 2.25f;
+                            nudged = true;
+                        }
+
+                        // Keep strictly inside open central flagstones (never shoved into outer walls or corner barrels)
+                        p.x = Mathf.Clamp(p.x, astroFloor.x + 0.80f, astroFloor.x + 12.5f);
+                        p.z = Mathf.Clamp(p.z, astroFloor.z - 3.60f, astroFloor.z + 2.40f);
+                        if (!nudged) break;
+                    }
+                    return p;
+                }
+
+                Vector3 SnapOpenFlagstoneFloor(Vector3 p, bool enforceObstacleClearance = true)
+                {
+                    if (enforceObstacleClearance)
+                    {
+                        p = EnsureClearOfBarrelsAndTorches(p, 2.65f);
+                    }
+                    RaycastHit[] hits = Physics.RaycastAll(new Vector3(p.x, floorY + 3.0f, p.z), Vector3.down, 6.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    float bestY = floorY;
+                    bool found = false;
+                    for (int h = 0; h < hits.Length; h++)
+                    {
+                        if (IsPropObstacleCollider(hits[h].collider)) continue;
+                        float hy = hits[h].point.y;
+                        if (hy >= floorY - 0.35f && hy <= floorY + 0.35f && (!found || hy > bestY))
+                        {
+                            bestY = hy;
+                            found = true;
+                        }
+                    }
+                    return new Vector3(p.x, bestY + 0.06f, p.z);
+                }
+
+                // Compose 3 WHOLE armored Vikings grounded strictly on open central flagstones (>= 2.65m clear of ALL corner barrels & torches!):
+                // 1) Local Hero Traitor on left-midground open flagstones (~33% X)
+                Player local = Player.m_localPlayer;
+                float zSign = useNe ? 1f : -1f;
+                Vector3 heroPos = SnapOpenFlagstoneFloor(astroFloor + new Vector3(0.95f, 0f, -2.80f * zSign));
+                if (local != null)
+                {
+                    Vector3 toAstro = (astroFloor + camRight * 0.45f) - heroPos;
+                    toAstro.y = 0f;
+                    Quaternion heroRot = toAstro.sqrMagnitude > 0.01f
+                        ? Quaternion.LookRotation(toAstro.normalized, Vector3.up)
+                        : local.transform.rotation;
+                    PlaceLocalPlayerDirectly(heroPos, heroRot);
+                    AutoWorldBootstrapper.HolsterHandItems(local);
+                }
+
+                // 2) Center-back Bot (~59% X) and 3) Right-midground Bot (~68% X) — both cleanly on open central flagstones!
                 Vector3[] botSlots =
                 {
-                    new Vector3(astroFloor.x - 2.35f, floorY + 0.08f, astroFloor.z + 2.95f),
-                    new Vector3(astroFloor.x + 1.45f, floorY + 0.08f, astroFloor.z + 4.85f),
-                    new Vector3(astroFloor.x + 4.95f, floorY + 0.08f, astroFloor.z + 3.35f)
+                    SnapOpenFlagstoneFloor(astroFloor + new Vector3(1.75f, 0f, 0.80f * zSign)),
+                    SnapOpenFlagstoneFloor(astroFloor + new Vector3(4.25f, 0f, -0.60f * zSign))
                 };
-                string[] helmets = { "HelmetIron", "HelmetBronze", "HelmetPadded" };
+                string[] helmets = { "HelmetIron", "HelmetBronze" };
                 MonoBehaviour[] monos = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
                 int slotIdx = 0;
                 for (int i = 0; i < monos.Length; i++)
@@ -2303,41 +3070,40 @@ namespace ValheimTrailerDirector.Staging
                     if (monos[i] == null || monos[i].gameObject == null) continue;
                     if (monos[i].GetType().Name.IndexOf("TttBotAvatar", StringComparison.OrdinalIgnoreCase) < 0) continue;
 
+                    // Extra bots (slotIdx >= 2) are placed cleanly BEHIND the camera on flagstones so ZERO stray Viking ever gets half-sliced on screen edge!
+                    Vector3 dst = slotIdx < botSlots.Length
+                        ? botSlots[slotIdx]
+                        : SnapOpenFlagstoneFloor(camPos - camFwd * 6.5f + camRight * ((slotIdx - 1) * 2.2f), enforceObstacleClearance: false);
+
+                    Vector3 look = astroFloor - dst;
+                    look.y = 0f;
+                    float yawDeg = look.sqrMagnitude > 0.01f ? Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg : 0f;
+                    monos[i].transform.position = dst;
+                    monos[i].transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+                    MethodInfo syncMi = monos[i].GetType().GetMethod("SyncTransform", BindingFlags.Public | BindingFlags.Instance);
+                    if (syncMi != null)
+                    {
+                        try { syncMi.Invoke(monos[i], new object[] { dst.x, dst.y, dst.z, yawDeg, false, false, (byte)0, (byte)0, false, (byte)0 }); } catch { }
+                    }
+
+                    Animator botAnim = monos[i].GetComponentInChildren<Animator>(true);
+                    if (botAnim != null && botAnim.isActiveAndEnabled)
+                    {
+                        try
+                        {
+                            botAnim.SetFloat("forward_speed", 0f);
+                            botAnim.SetFloat("sideway_speed", 0f);
+                            botAnim.SetFloat("turn_speed", 0f);
+                            botAnim.SetBool("onGround", true);
+                            botAnim.Play("Movement", 0, 0f);
+                            botAnim.Update(0f);
+                        }
+                        catch { }
+                    }
+
                     if (slotIdx < botSlots.Length)
                     {
-                        Vector3 dst = botSlots[slotIdx];
-                        if (Physics.Raycast(new Vector3(dst.x, floorY + 3.0f, dst.z), Vector3.down, out RaycastHit bHit, 6.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                        {
-                            dst.y = bHit.point.y + 0.05f;
-                        }
-
-                        Vector3 look = astroFloor - dst;
-                        look.y = 0f;
-                        float yawDeg = look.sqrMagnitude > 0.01f ? Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg : 0f;
-                        monos[i].transform.position = dst;
-                        monos[i].transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
-
-                        MethodInfo syncMi = monos[i].GetType().GetMethod("SyncTransform", BindingFlags.Public | BindingFlags.Instance);
-                        if (syncMi != null)
-                        {
-                            try { syncMi.Invoke(monos[i], new object[] { dst.x, dst.y, dst.z, yawDeg, false, false, (byte)0, (byte)0, false, (byte)0 }); } catch { }
-                        }
-
-                        Animator botAnim = monos[i].GetComponentInChildren<Animator>(true);
-                        if (botAnim != null && botAnim.isActiveAndEnabled)
-                        {
-                            try
-                            {
-                                botAnim.SetFloat("forward_speed", 0f);
-                                botAnim.SetFloat("sideway_speed", 0f);
-                                botAnim.SetFloat("turn_speed", 0f);
-                                botAnim.SetBool("onGround", true);
-                                botAnim.Play("Movement", 0, 0f);
-                                botAnim.Update(0f);
-                            }
-                            catch { }
-                        }
-
                         VisEquipment ve = monos[i].GetComponentInChildren<VisEquipment>(true);
                         if (ve != null)
                         {
@@ -2346,33 +3112,144 @@ namespace ValheimTrailerDirector.Staging
                                 ve.m_isPlayer = true;
                                 ve.SetHelmetItem(StringExtensionMethods.GetStableHashCode(helmets[slotIdx % helmets.Length]));
                                 ve.SetShoulderItem(StringExtensionMethods.GetStableHashCode("CapeLox"), 0, 1);
-                                ve.SetLeftItem(StringExtensionMethods.GetStableHashCode("ShieldBanded"), 0, 1);
+                                ve.SetLeftItem(0, 0, 1);
+                                TrySetVisEquipmentLeftBackItem(ve, "ShieldBanded", 0);
                                 ve.SetRightItem(StringExtensionMethods.GetStableHashCode("AxeIron"), 1);
                                 ve.UpdateVisuals();
                             }
                             catch { }
                         }
+                    }
 
-                        if (frozenOut != null && monos[i].enabled)
-                        {
-                            monos[i].enabled = false;
-                            frozenOut.Add(monos[i]);
-                        }
+                    if (frozenOut != null && monos[i].enabled)
+                    {
+                        monos[i].enabled = false;
+                        frozenOut.Add(monos[i]);
                     }
                     slotIdx++;
                 }
 
                 Physics.SyncTransforms();
-                focusPoint = Vector3.Lerp(astroFloor, heroPos, 0.35f) + new Vector3(0f, 0f, 1.25f);
-                // Look from south-east courtyard toward the glowing blue astrolabe, torches, Viking bots, and stone keep arches!
-                preferredCamYaw = 152f;
-                LogInfo($"[Screenshots] Staged FjordKeep courtyard around '{astrolabe.name}'@{astroPos} with {Math.Min(slotIdx, botSlots.Length)} courtyard Viking bots.");
+                LogInfo($"[Screenshots] Staged 38-deg diagonal FjordKeep courtyard around '{astrolabe.name}'@{astroPos} (cam={camPos}, openFlagstoneBots={Math.Min(slotIdx, botSlots.Length)}, obstaclesChecked={courtyardObstacles.Count}).");
                 return true;
             }
             catch (Exception ex)
             {
                 LogWarning($"[Screenshots] TryStageFjordKeepAstrolabeCourtyard warning: {ex.Message}");
                 return false;
+            }
+        }
+
+        private static bool IsLineOfSightClean(Vector3 from, Vector3 to)
+        {
+            Vector3 delta = to - from;
+            float dist = delta.magnitude;
+            if (dist < 0.5f) return true;
+            RaycastHit[] hits = Physics.SphereCastAll(from, 0.38f, delta / dist, dist - 0.65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || col.isTrigger) continue;
+                if (col.GetComponentInParent<Player>() != null || col.GetComponentInParent<Character>() != null) continue;
+                if (hits[i].distance < 0.45f) continue;
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void PlaceLocalPlayerDirectly(Vector3 standPos, Quaternion standRot)
+        {
+            Player local = Player.m_localPlayer;
+            if (local == null) return;
+            try
+            {
+                local.m_teleporting = false;
+                local.m_teleportTimer = 0f;
+                local.transform.position = standPos;
+                local.transform.rotation = standRot;
+                local.m_lookYaw = standRot;
+                local.SetLookDir(standRot * Vector3.forward);
+                if (local.m_body != null)
+                {
+                    local.m_body.position = standPos;
+                    if (!local.m_body.isKinematic)
+                    {
+                        local.m_body.linearVelocity = Vector3.zero;
+                        local.m_body.angularVelocity = Vector3.zero;
+                    }
+                }
+                Physics.SyncTransforms();
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] PlaceLocalPlayerDirectly warning: {ex.Message}");
+            }
+        }
+
+        private static void ClearStrayShipSplashesNear(Vector3 center, float radius)
+        {
+            DisableStrayWaterArtifacts(center, radius);
+            try
+            {
+                float rSq = radius * radius;
+                ParticleSystem[] systems = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    ParticleSystem ps = systems[i];
+                    if (ps == null || ps.gameObject == null) continue;
+                    if ((ps.transform.position - center).sqrMagnitude > rSq) continue;
+                    string n = ps.gameObject.name;
+                    string rootName = ps.transform.root != null ? ps.transform.root.name : string.Empty;
+                    bool isSplashOrFoam =
+                        n.IndexOf("splash", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("waterspray", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("foam", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rootName.IndexOf("vfx_water_splash", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        rootName.IndexOf("fx_water_splash", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isSplashOrFoam && ps.GetComponentInParent<Ship>() == null)
+                    {
+                        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        ps.gameObject.SetActive(false);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static void SpawnDrakkarDeckGlowAndCatapultFireArc(Vector3 drakkarCenter, float drakkarYawDeg, Vector3 rivalTarget)
+        {
+            try
+            {
+                GameObject root = new GameObject("TrailerDirector_Shot09_DeckBrazierGlow");
+                SpawnedStageObjects.Add(root);
+
+                Vector3 shipFwd = Quaternion.Euler(0f, drakkarYawDeg, 0f) * Vector3.forward;
+                Vector3 shipRight = Quaternion.Euler(0f, drakkarYawDeg, 0f) * Vector3.right;
+
+                // Clean warm golden deck brazier point lights ONLY illuminating the Drakkar's twin catapults
+                // (ZERO procedural square ParticleSystem quads, ZERO white-cube splashes, ZERO neon voxel ribbons!).
+                Vector3[] deckLightOffsets =
+                {
+                    shipFwd * 3.0f + shipRight * 1.4f + Vector3.up * 2.4f,
+                    -shipFwd * 2.2f - shipRight * 1.4f + Vector3.up * 2.4f,
+                    Vector3.up * 3.1f
+                };
+                for (int i = 0; i < deckLightOffsets.Length; i++)
+                {
+                    GameObject lGo = new GameObject("DrakkarDeckBrazierGlow_" + i);
+                    lGo.transform.SetParent(root.transform, false);
+                    lGo.transform.position = drakkarCenter + deckLightOffsets[i];
+                    Light l = lGo.AddComponent<Light>();
+                    l.type = LightType.Point;
+                    l.color = new Color(1.0f, 0.56f, 0.16f);
+                    l.range = 13.5f;
+                    l.intensity = 2.35f;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] SpawnDrakkarDeckGlowAndCatapultFireArc warning: {ex.Message}");
             }
         }
 
@@ -2436,10 +3313,16 @@ namespace ValheimTrailerDirector.Staging
             }
         }
 
-        private static bool TryResolveDeathrunLokiPedestalShot(out Vector3 camPos, out Vector3 lookTarget)
+        private static bool TryResolveDeathrunLokiPedestalShot(
+            out Vector3 camPos,
+            out Vector3 lookTarget,
+            out Vector3 vikingStandPos,
+            out Quaternion vikingStandRot)
         {
             camPos = Vector3.zero;
             lookTarget = Vector3.zero;
+            vikingStandPos = Vector3.zero;
+            vikingStandRot = Quaternion.identity;
             try
             {
                 Vector3 playerPos = GetLocalPlayerCenter();
@@ -2475,30 +3358,22 @@ namespace ValheimTrailerDirector.Staging
                     return false;
                 }
 
-                // Place armored Viking cleanly on the open center of Loki's viaduct catwalk (X = best.x - 2.50m, stepped 0.55m LEFT from R7)
-                // ahead of the pedestal (+3.15m Z) for crisp breathing room from Deathrun_LokiPedestal_Command and the right stone parapet!
-                Player local = Player.m_localPlayer;
-                if (local != null)
+                // Inspect exact orientation of Deathrun_LokiPedestal_Command relative to the viaduct center (courseOrigin.x vs best.position.x)
+                // so inwardSign places the Viking directly on the open sunlit planks to the LEFT of the pedestal (NO TeleportTo fade delay!).
+                float inwardSign = -1f;
+                if (TryGetRawDeathrunCourseOrigin(out Vector3 courseOrigin))
                 {
-                    Vector3 standPos = new Vector3(best.position.x - 2.50f, best.position.y + 0.15f, best.position.z + 3.15f);
-                    Quaternion standRot = Quaternion.Euler(0f, 14f, 0f);
-                    try { local.TeleportTo(standPos, standRot, false); } catch { }
-                    local.transform.position = standPos;
-                    local.transform.rotation = standRot;
-                    if (local.m_body != null)
-                    {
-                        local.m_body.position = standPos;
-                        local.m_body.linearVelocity = Vector3.zero;
-                        local.m_body.angularVelocity = Vector3.zero;
-                    }
-                    Physics.SyncTransforms();
-                    LogInfo($"[Screenshots] Positioned Loki LEFT of BifrostRun viaduct: pedestal='{best.name}'@{best.position}, viking={standPos}.");
+                    inwardSign = (courseOrigin.x <= best.position.x) ? -1f : 1f;
                 }
 
-                // Classic elevated 3/4 catwalk angle: moved 1.55m LEFT (-X) & 1.05m HIGHER (+Y) vs R6 (-1.66, +2.30, -2.70),
-                // giving full uncropped stepped plinth + horned emblem + green runes + lever on RIGHT foreground and stone castle keep downrange!
-                camPos = best.position + new Vector3(-3.21f, 3.35f, -3.25f);
-                lookTarget = best.position + new Vector3(-1.20f, 1.85f, 2.60f);
+                vikingStandPos = best.position + new Vector3(inwardSign * 1.65f, 0.10f, -0.55f);
+                vikingStandRot = Quaternion.Euler(0f, inwardSign < 0f ? 12f : -12f, 0f);
+                PlaceLocalPlayerDirectly(vikingStandPos, vikingStandRot);
+                LogInfo($"[Screenshots] Directly placed Loki inward ({inwardSign * 1.65f:F2}m X, -0.55m Z) LEFT of BifrostRun pedestal '{best.name}'@{best.position}: viking={vikingStandPos}.");
+
+                // Pull camera slightly closer (2.75m back, 2.25m high) so inlaid-walnut & forged-iron Deathrun_LokiPedestal_Command commands right foreground at true 1:1 hero scale!
+                camPos = best.position + new Vector3(inwardSign * 1.65f, 2.25f, -2.75f);
+                lookTarget = best.position + new Vector3(inwardSign * 0.85f, 1.05f, 2.20f);
                 return true;
             }
             catch (Exception ex)
@@ -2508,17 +3383,216 @@ namespace ValheimTrailerDirector.Staging
             }
         }
 
-        private static void StageSiegeCourtyardActorsCleanly(Vector3 pyrePos, Vector3 camPos, bool freezeBotsForCapture, List<MonoBehaviour> frozenOut)
+        private static float ResolveLowestHorizonSpleefYaw(Vector3 spleefCenter)
+        {
+            // 66° + k*90° preserves DeepNorthShatterRink's 4-way symmetric Frost Obelisk placement in the lower-right third (100% clear of bottom HUD!)
+            float[] baseYaws = { 66f, 156f, 246f, 336f };
+            float[] fineOffsets = { 0f, -4f, 4f };
+            float bestYaw = 66f;
+            float bestScore = float.PositiveInfinity;
+
+            try
+            {
+                WorldGenerator wg = WorldGenerator.instance;
+                if (wg == null)
+                {
+                    return 66f;
+                }
+
+                float[] sampleRadii = { 75f, 95f, 115f, 140f };
+                float[] fanAngles = { -16f, 0f, 16f };
+
+                for (int bi = 0; bi < baseYaws.Length; bi++)
+                {
+                    for (int fi = 0; fi < fineOffsets.Length; fi++)
+                    {
+                        float yaw = (baseYaws[bi] + fineOffsets[fi] + 360f) % 360f;
+                        // Orbit camera sits at +sin/cos(yaw), so camera's forward look ray points toward -sin/cos(yaw)
+                        float lookYawDeg = (yaw + 180f) % 360f;
+
+                        float sumH = 0f;
+                        float maxH = float.NegativeInfinity;
+                        int samples = 0;
+                        for (int a = 0; a < fanAngles.Length; a++)
+                        {
+                            float rayRad = (lookYawDeg + fanAngles[a]) * Mathf.Deg2Rad;
+                            float dx = Mathf.Sin(rayRad);
+                            float dz = Mathf.Cos(rayRad);
+                            for (int ri = 0; ri < sampleRadii.Length; ri++)
+                            {
+                                float r = sampleRadii[ri];
+                                float h = wg.GetHeight(spleefCenter.x + dx * r, spleefCenter.z + dz * r);
+                                sumH += h;
+                                if (h > maxH) maxH = h;
+                                samples++;
+                            }
+                        }
+
+                        float avgH = samples > 0 ? (sumH / samples) : 40f;
+                        // Strongly prefer open Arctic sea horizon (GetHeight <= 30m) and penalize tall background mountain peaks
+                        float score = avgH * 0.55f + maxH * 0.45f + Mathf.Abs(fineOffsets[fi]) * 0.15f;
+                        if (score < bestScore)
+                        {
+                            bestScore = score;
+                            bestYaw = yaw;
+                        }
+                    }
+                }
+
+                LogInfo($"[Screenshots] DeepNorthShatterRink horizon scan selected yaw={bestYaw:F1}° (horizonScore={bestScore:F1}m).");
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] ResolveLowestHorizonSpleefYaw warning: {ex.Message}");
+            }
+
+            return bestYaw;
+        }
+
+        private static bool TryGetRawDeathrunCourseOrigin(out Vector3 origin)
+        {
+            origin = Vector3.zero;
+            try
+            {
+                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < assemblies.Length; i++)
+                {
+                    Type cm = assemblies[i].GetType("ValheimDeathrun.Arena.DeathrunCourseManager", false);
+                    if (cm == null) continue;
+                    PropertyInfo pOrigin = cm.GetProperty("CourseOrigin", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (pOrigin?.GetValue(null) is Vector3 v && v.sqrMagnitude > 1f)
+                    {
+                        origin = v;
+                        return true;
+                    }
+                }
+            }
+            catch { }
+
+            return false;
+        }
+
+        private static void StageSiegeGatehouseAndDraugrCauseway(Vector3 siegeOrigin)
         {
             try
             {
-                Vector3 camFwd = pyrePos - camPos;
-                camFwd.y = 0f;
-                if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.forward;
-                camFwd.Normalize();
-                Vector3 camRight = Vector3.Cross(Vector3.up, camFwd).normalized;
-                float camToPyreDist = Vector3.Distance(new Vector3(camPos.x, 0f, camPos.z), new Vector3(pyrePos.x, 0f, pyrePos.z));
+                Vector3 SnapRoad(Vector3 raw)
+                {
+                    if (Physics.Raycast(new Vector3(raw.x, siegeOrigin.y + 4.5f, raw.z), Vector3.down, out RaycastHit hit, 12.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        return new Vector3(raw.x, hit.point.y + 0.03f, raw.z);
+                    }
+                    return ResolveGroundNear(raw);
+                }
 
+                // 1. Spiked piece_stakewall gatehouse flanking the south gateway breach at Z=-9 (leaving open central sightline to the causeway!)
+                SpawnStagePrefab("piece_stakewall", SnapRoad(siegeOrigin + new Vector3(-3.05f, 0f, -9.15f)), Quaternion.Euler(0f, 12f, 0f));
+                SpawnStagePrefab("piece_stakewall", SnapRoad(siegeOrigin + new Vector3(3.05f, 0f, -9.15f)), Quaternion.Euler(0f, -12f, 0f));
+
+                // 2. Torchlit south stone causeway braziers/torches at Z=-12.5 and Z=-16.5 illuminating the advancing Draugr raiders!
+                Vector3[] causewayTorches =
+                {
+                    siegeOrigin + new Vector3(-2.65f, 0f, -12.4f),
+                    siegeOrigin + new Vector3(2.65f, 0f, -12.4f),
+                    siegeOrigin + new Vector3(-2.65f, 0f, -16.2f),
+                    siegeOrigin + new Vector3(2.65f, 0f, -16.2f)
+                };
+                for (int i = 0; i < causewayTorches.Length; i++)
+                {
+                    Vector3 tPos = SnapRoad(causewayTorches[i]);
+                    GameObject torch = SpawnStagePrefab("piece_groundtorch", tPos, Quaternion.identity)
+                        ?? SpawnStagePrefab("piece_groundtorch_wood", tPos, Quaternion.identity);
+                    if (torch != null)
+                    {
+                        Fireplace fp = torch.GetComponent<Fireplace>();
+                        if (fp != null) { try { fp.m_startFuel = 12f; } catch { } }
+                    }
+                }
+
+                // 3. 4 glowing-eyed zero-ZDO Draugr raiders advancing up the torchlit south stone causeway (Z=-11..-17) facing north (+Z) toward the gate!
+                (float x, float z, float yaw, bool elite)[] raiderSlots =
+                {
+                    (-0.85f, -11.4f,  10f, true),
+                    ( 1.05f, -12.9f, -12f, false),
+                    (-0.35f, -14.7f,   6f, false),
+                    ( 1.25f, -16.5f, -15f, true)
+                };
+                for (int i = 0; i < raiderSlots.Length; i++)
+                {
+                    Vector3 rPos = SnapRoad(siegeOrigin + new Vector3(raiderSlots[i].x, 0f, raiderSlots[i].z));
+                    Quaternion rRot = Quaternion.Euler(0f, raiderSlots[i].yaw, 0f);
+                    SpawnPosedZeroZdoDraugrRaider(rPos, rRot, raiderSlots[i].elite);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[Screenshots] StageSiegeGatehouseAndDraugrCauseway warning: {ex.Message}");
+            }
+        }
+
+        private static void SpawnPosedZeroZdoDraugrRaider(Vector3 pos, Quaternion rot, bool isElite)
+        {
+            if (ZNetScene.instance == null) return;
+            GameObject prefab = (isElite ? ZNetScene.instance.GetPrefab("Draugr_Elite") : null)
+                ?? ZNetScene.instance.GetPrefab("Draugr");
+            if (prefab == null) return;
+
+            GameObject clone = null;
+            bool prevDisableInit = ZNetView.m_forceDisableInit;
+            try
+            {
+                ZNetView.m_forceDisableInit = true;
+                clone = UnityEngine.Object.Instantiate(prefab, pos, rot);
+            }
+            finally
+            {
+                ZNetView.m_forceDisableInit = prevDisableInit;
+            }
+
+            if (clone == null) return;
+            clone.name = isElite ? "TrailerDirector_DraugrEliteRaider" : "TrailerDirector_DraugrRaider";
+            SpawnedStageObjects.Add(clone);
+
+            // Disable live AI/physics/network sync so the posed raider holds a crisp advancing battle stance on the causeway!
+            try
+            {
+                MonoBehaviour[] mbs = clone.GetComponentsInChildren<MonoBehaviour>(true);
+                for (int i = 0; i < mbs.Length; i++)
+                {
+                    if (mbs[i] == null) continue;
+                    string tn = mbs[i].GetType().Name;
+                    if (tn == "MonsterAI" || tn == "BaseAI" || tn == "Humanoid" || tn == "Character" ||
+                        tn == "ZSyncTransform" || tn == "ZSyncAnimation" || tn == "ZNetView" || tn == "FootStep")
+                    {
+                        mbs[i].enabled = false;
+                    }
+                }
+
+                Rigidbody rb = clone.GetComponent<Rigidbody>();
+                if (rb != null)
+                {
+                    rb.isKinematic = true;
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
+
+                // Subtle glowing Draugr eye-aura rim light so undead silhouettes pop crisply against the nighttime torchlit causeway!
+                GameObject glowGo = new GameObject("DraugrEyeGlow");
+                glowGo.transform.SetParent(clone.transform, false);
+                glowGo.transform.localPosition = new Vector3(0f, 1.55f, 0.35f);
+                Light glow = glowGo.AddComponent<Light>();
+                glow.type = LightType.Point;
+                glow.color = isElite ? new Color(0.75f, 0.25f, 1.0f) : new Color(0.28f, 0.95f, 0.45f);
+                glow.range = 4.2f;
+                glow.intensity = 1.35f;
+            }
+            catch { }
+        }
+
+        private static void StageSiegeCourtyardActorsCleanly(Vector3 pyrePos, Vector3 siegeOrigin, Vector3 camPos, bool freezeBotsForCapture, List<MonoBehaviour> frozenOut)
+        {
+            try
+            {
                 Vector3 SnapToCourtyardFloor(Vector3 raw)
                 {
                     if (Physics.Raycast(new Vector3(raw.x, pyrePos.y + 4.0f, raw.z), Vector3.down, out RaycastHit hit, 10.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -2528,54 +3602,54 @@ namespace ValheimTrailerDirector.Staging
                     return ResolveGroundNear(raw);
                 }
 
-                // Position local Viking defender cleanly beside the hero War Pyre looking down the Draugr siege lane
+                // 2 defending Vikings cleanly flanking the Aegis Pyre & facing the south spiked gatehouse & Draugr causeway!
+                Vector3 southGate = siegeOrigin + new Vector3(0f, 0f, -11.0f);
                 Player local = Player.m_localPlayer;
                 if (local != null)
                 {
-                    Vector3 heroSpot = SnapToCourtyardFloor(pyrePos - camRight * 2.45f - camFwd * 0.95f);
+                    Vector3 heroSpot = SnapToCourtyardFloor(siegeOrigin + new Vector3(-2.15f, 0f, -0.55f));
+                    Vector3 heroLook = southGate - heroSpot;
+                    heroLook.y = 0f;
                     local.transform.position = heroSpot;
-                    local.transform.rotation = Quaternion.LookRotation((camFwd + camRight * 0.18f).normalized, Vector3.up);
+                    if (heroLook.sqrMagnitude > 0.01f)
+                    {
+                        local.transform.rotation = Quaternion.LookRotation(heroLook.normalized, Vector3.up);
+                    }
                     if (local.m_body != null)
                     {
                         local.m_body.position = heroSpot;
                         local.m_body.linearVelocity = Vector3.zero;
+                        local.m_body.angularVelocity = Vector3.zero;
                     }
                 }
 
-                // Relocate any photobombing DeathrunBotAvatar near the bottom-center camera edge into clean flanking defender stances!
-                Vector3[] defenderSlots =
-                {
-                    pyrePos + camRight * 3.05f + camFwd * 0.65f,
-                    pyrePos - camRight * 3.75f + camFwd * 2.15f,
-                    pyrePos + camRight * 2.25f + camFwd * 3.25f,
-                    pyrePos - camRight * 1.45f + camFwd * 3.85f
-                };
-
+                // Place 1 flanking armored defender bot cleanly across the right courtyard lane; move all extra bots cleanly BEHIND the camera!
+                Vector3 defenderBotSpot = SnapToCourtyardFloor(siegeOrigin + new Vector3(2.35f, 0f, -1.65f));
                 MonoBehaviour[] monos = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
-                int slotIdx = 0;
+                int botIdx = 0;
                 for (int i = 0; i < monos.Length; i++)
                 {
                     if (monos[i] == null || monos[i].gameObject == null) continue;
                     if (!string.Equals(monos[i].GetType().Name, "DeathrunBotAvatar", StringComparison.Ordinal)) continue;
 
-                    Vector3 cur = monos[i].transform.position;
-                    float distFromCam = Vector3.Distance(new Vector3(cur.x, 0f, cur.z), new Vector3(camPos.x, 0f, camPos.z));
-                    float alongCam = Vector3.Dot(new Vector3(cur.x - camPos.x, 0f, cur.z - camPos.z), camFwd);
+                    Vector3 dst = botIdx == 0
+                        ? defenderBotSpot
+                        : SnapToCourtyardFloor(siegeOrigin + new Vector3(-7.5f + botIdx * 2.2f, 0f, 7.2f));
+                    botIdx++;
 
-                    // Any bot near camera edge or in front of the pyre gets moved cleanly to flanking defender lane
-                    if (distFromCam < 7.2f || alongCam < camToPyreDist - 1.6f)
+                    Vector3 bLook = southGate - dst;
+                    bLook.y = 0f;
+                    monos[i].transform.position = dst;
+                    if (bLook.sqrMagnitude > 0.01f)
                     {
-                        Vector3 dst = SnapToCourtyardFloor(defenderSlots[slotIdx % defenderSlots.Length]);
-                        slotIdx++;
-                        monos[i].transform.position = dst;
-                        monos[i].transform.rotation = Quaternion.LookRotation(camFwd, Vector3.up);
-                        PropertyInfo pState = monos[i].GetType().GetProperty("State", BindingFlags.Public | BindingFlags.Instance);
-                        object st = pState?.GetValue(monos[i]);
-                        if (st != null)
-                        {
-                            st.GetType().GetField("Position", BindingFlags.Public | BindingFlags.Instance)?.SetValue(st, dst);
-                            st.GetType().GetField("Velocity", BindingFlags.Public | BindingFlags.Instance)?.SetValue(st, Vector3.zero);
-                        }
+                        monos[i].transform.rotation = Quaternion.LookRotation(bLook.normalized, Vector3.up);
+                    }
+                    PropertyInfo pState = monos[i].GetType().GetProperty("State", BindingFlags.Public | BindingFlags.Instance);
+                    object st = pState?.GetValue(monos[i]);
+                    if (st != null)
+                    {
+                        st.GetType().GetField("Position", BindingFlags.Public | BindingFlags.Instance)?.SetValue(st, dst);
+                        st.GetType().GetField("Velocity", BindingFlags.Public | BindingFlags.Instance)?.SetValue(st, Vector3.zero);
                     }
 
                     if (freezeBotsForCapture && frozenOut != null && monos[i].enabled)
@@ -2585,18 +3659,20 @@ namespace ValheimTrailerDirector.Staging
                     }
                 }
 
-                // Also clear any Draugr/monster standing right at the camera edge into the siege approach lane downrange!
+                // Relocate any live wandering Draugr/monster inside the inner courtyard or near camera lens back onto the south causeway (Z=-13..-19)
                 Character[] chars = UnityEngine.Object.FindObjectsByType<Character>(FindObjectsSortMode.None);
                 int draugrRelocated = 0;
                 for (int i = 0; i < chars.Length; i++)
                 {
                     if (chars[i] == null || chars[i].IsPlayer()) continue;
+                    if (chars[i].name.IndexOf("TrailerDirector_Draugr", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     Vector3 cp = chars[i].transform.position;
                     float distFromCam = Vector3.Distance(new Vector3(cp.x, 0f, cp.z), new Vector3(camPos.x, 0f, camPos.z));
-                    if (distFromCam < 6.8f)
+                    if (distFromCam < 8.5f || cp.z > siegeOrigin.z - 9.5f)
                     {
-                        Vector3 laneSpot = SnapToCourtyardFloor(pyrePos + camFwd * (8.5f + draugrRelocated * 1.6f) + camRight * ((draugrRelocated % 2 == 0 ? 1f : -1f) * 2.1f));
+                        Vector3 laneSpot = SnapToCourtyardFloor(siegeOrigin + new Vector3(((draugrRelocated % 2 == 0) ? -1.4f : 1.4f), 0f, -14.2f - draugrRelocated * 1.8f));
                         chars[i].transform.position = laneSpot;
+                        chars[i].transform.rotation = Quaternion.identity;
                         if (chars[i].m_body != null)
                         {
                             chars[i].m_body.position = laneSpot;
@@ -3192,13 +4268,15 @@ namespace ValheimTrailerDirector.Staging
                 Vector3 camForward = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)).normalized; // From shrine toward camera
                 Vector3 screenRight = Vector3.Cross(Vector3.up, -camForward).normalized;          // True camera screen-right vector!
 
-                // 4 clean, well-spaced static watchful standoff stances (2 left, 2 right) with distinct screen X angles (~21.5%, ~36%, ~64.5%, ~79%) & 3.0m depth stagger -> ZERO overlapping silhouettes!
+                // 4 clean, well-spaced static watchful standoff stances (2 left, 2 right):
+                // - Back-left shifted further LEFT (-3.15m) so left pole-torch flame sits cleanly in open air BETWEEN him and the Blood-Oath Stone (zero flaming-head tangent!).
+                // - Back-right shifted +0.95m outward (+3.10m) clear of right pole-torch flame!
                 Vector3[] slots =
                 {
                     shrineCenter - screenRight * 2.65f + camForward * 1.35f, // Front-left flank (hero Viking, relaxed holstered pose)
-                    shrineCenter + screenRight * 2.75f + camForward * 1.25f, // Front-right flank
-                    shrineCenter - screenRight * 2.05f - camForward * 1.65f, // Back-left flank (3.06m behind/inward from front-left!)
-                    shrineCenter + screenRight * 2.15f - camForward * 1.75f  // Back-right flank (3.06m behind/inward from front-right!)
+                    shrineCenter + screenRight * 2.85f + camForward * 1.25f, // Front-right flank
+                    shrineCenter - screenRight * 3.15f - camForward * 1.65f, // Back-left flank (clear of left pole-torch flame!)
+                    shrineCenter + screenRight * 3.10f - camForward * 1.75f  // Back-right flank (shifted +0.95m outward clear of right pole-torch flame!)
                 };
 
                 Player local = Player.m_localPlayer;
@@ -3447,18 +4525,10 @@ namespace ValheimTrailerDirector.Staging
                     Player local = Player.m_localPlayer;
                     if (local != null)
                     {
-                        Vector3 standPos = new Vector3(best.position.x - 2.50f, best.position.y + 0.15f, best.position.z + 3.55f);
-                        Quaternion standRot = Quaternion.Euler(0f, 6f, 0f);
-                        try { local.TeleportTo(standPos, standRot, false); } catch { }
-                        local.transform.position = standPos;
-                        local.transform.rotation = standRot;
-                        if (local.m_body != null)
-                        {
-                            local.m_body.position = standPos;
-                            local.m_body.linearVelocity = Vector3.zero;
-                        }
-                        Physics.SyncTransforms();
-                        LogInfo($"[Screenshots] Positioned Loki on BifrostRun: pedestal='{best.name}'@{best.position}, viking={standPos}.");
+                        Vector3 standPos = best.position + new Vector3(-1.65f, 0.10f, -0.55f);
+                        Quaternion standRot = Quaternion.Euler(0f, 12f, 0f);
+                        PlaceLocalPlayerDirectly(standPos, standRot);
+                        LogInfo($"[Screenshots] Directly placed Loki on BifrostRun: pedestal='{best.name}'@{best.position}, viking={standPos}.");
                     }
 
                     bridgeYaw = 200f;

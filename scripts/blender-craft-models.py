@@ -868,16 +868,19 @@ def make_totem_post_images():
     c_amber_hot = hex_srgb("#FFCC6E")
     c_moss = hex_srgb("#2A381D")
 
-    # Spaced cleanly around the diagonal Gjallarhorn so upper & lower runes read unobstructed
+    # Spaced cleanly around the +0.11m forward-draped Gjallarhorn so Rune 4 (G) sits clearly ABOVE
+    # the horn arc and Rune 5 (F) sits clearly BELOW — ZERO clipping across the 4th glowing rune!
     rune_layout = [
         ("F", 0.25, 0.75, 0.718, 0.788),
-        ("P", 0.25, 0.75, 0.612, 0.672),
-        ("A", 0.25, 0.75, 0.542, 0.600),
-        ("G", 0.25, 0.75, 0.466, 0.526),
-        ("F", 0.25, 0.75, 0.354, 0.414),
+        ("P", 0.25, 0.75, 0.620, 0.674),
+        ("A", 0.25, 0.75, 0.556, 0.608),
+        ("G", 0.25, 0.75, 0.488, 0.542),
+        ("F", 0.25, 0.75, 0.348, 0.398),
     ]
     rune_segs = []
+    rune_boxes = []
     for ch, u0, u1, v0, v1 in rune_layout:
+        rune_boxes.append((u0 - 0.08, u1 + 0.08, v0 - 0.018, v1 + 0.018))
         for (ax, ay), (bx, by) in ELDER_FUTHARK[ch]:
             rune_segs.append((lerp(u0, u1, ax), lerp(v0, v1, ay), lerp(u0, u1, bx), lerp(v0, v1, by)))
 
@@ -1082,17 +1085,24 @@ def make_totem_post_images():
             s_hgt[idx4 + 3] = 1.0
 
             # Front face ONLY: deeply V-carved amber-orange Elder Futhark runes (#FF9C2E warm ember core + shadow bevel)
+            # Strictly ZERO emission outside the 5 carved Elder Futhark rune bounding boxes (zero bottom-post bleed!).
             fr, fg, fb, fht = r, g, b, ht
             er = eg = eb = 0.0
-            if 0.14 <= u <= 0.86 and 0.33 <= v <= 0.81:
+            in_rune_box = False
+            if v >= 0.330 and v <= 0.806 and 0.17 <= u <= 0.83:
+                for bu0, bu1, bv0, bv1 in rune_boxes:
+                    if bu0 <= u <= bu1 and bv0 <= v <= bv1:
+                        in_rune_box = True
+                        break
+            if in_rune_box:
                 min_d = 9.0
                 for ax, ay, bx, by in rune_segs:
                     d = dist_point_to_seg(u * 0.48, v * 3.25, ax * 0.48, ay * 3.25, bx * 0.48, by * 3.25)
                     if d < min_d:
                         min_d = d
-                sr = 0.0150
-                br = 0.0275
-                hr = 0.0385
+                sr = 0.0148
+                br = 0.0270
+                hr = 0.0365
                 if min_d < hr:
                     # Deep V-carved bevel trench + crisp raised chiseled oak rim catchlight
                     groove = 1.0 - smoothstep(0.0, br, min_d)
@@ -1111,10 +1121,10 @@ def make_totem_post_images():
                     fr = lerp(fr, c_crest[0], lip * 0.48)
                     fg = lerp(fg, c_crest[1], lip * 0.48)
                     fb = lerp(fb, c_crest[2], lip * 0.48)
-                    # Warm ember core emission (#FF9C2E -> #FFCC6E hot center)
-                    er = clamp01(c_amber[0] * core + c_amber_hot[0] * inner_hot * 0.22 + c_amber[0] * halo * 0.15)
-                    eg = clamp01(c_amber[1] * core + c_amber_hot[1] * inner_hot * 0.18 + c_amber[1] * halo * 0.10)
-                    eb = clamp01(c_amber[2] * core + c_amber_hot[2] * inner_hot * 0.10 + c_amber[2] * halo * 0.04)
+                    # Pure warm ember-amber core emission (#FF9C2E -> #FFC454 hot center; strictly zero blue/cyan bleed!)
+                    er = clamp01(c_amber[0] * core + c_amber_hot[0] * inner_hot * 0.22 + c_amber[0] * halo * 0.14)
+                    eg = clamp01(c_amber[1] * core + c_amber_hot[1] * inner_hot * 0.16 + c_amber[1] * halo * 0.09)
+                    eb = clamp01(c_amber[2] * core * 0.72 + c_amber_hot[2] * inner_hot * 0.06 + c_amber[2] * halo * 0.02)
 
             f_col[idx4] = clamp01(fr)
             f_col[idx4 + 1] = clamp01(fg)
@@ -2295,6 +2305,7 @@ def mat_detail_image(name, img_col, img_hgt=None, img_emi=None, roughness=0.80, 
     if img_emi is not None:
         te = nt.nodes.new("ShaderNodeTexImage")
         te.image = img_emi
+        te.extension = "CLIP"
         nt.links.new(uv.outputs["UV"], te.inputs["Vector"])
         nt.links.new(te.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emi_strength
@@ -2631,12 +2642,21 @@ def mat_loki_charred_oak(name="LokiCharredOak", axis="Z", is_cap=False):
     return mat
 
 
-def mat_forged_dark_iron(name="ForgedDarkIron"):
+def mat_forged_dark_iron(
+    name="ForgedDarkIron",
+    dark="#212429",
+    mid="#2A2D32",
+    hi="#4A4F57",
+    edge_col="#585E68",
+    edge_gain=0.44,
+    roughness=0.42,
+    preview_metallic=0.86,
+):
     """
-    R8 AAA hammered forged dark-iron (#2A2D32 -> #4A4F57) with Voronoi anvil hammer dimples,
-    burnished bevel edge highlights, and deep raytraced soot crevice AO around rivets & collars.
+    R9 AAA hammered forged dark-iron with Voronoi anvil hammer dimples,
+    configurable burnished bevel edge catchlights, and deep raytraced soot crevice AO around rivets & collars.
     """
-    mat, nt, bsdf = _new_mat(name, roughness=0.42, preview_metallic=0.86)
+    mat, nt, bsdf = _new_mat(name, roughness=roughness, preview_metallic=preview_metallic)
     tex = nt.nodes.new("ShaderNodeTexCoord")
 
     # Hammered anvil dimple pits (Voronoi F1) + forged iron mill-scale noise
@@ -2664,26 +2684,26 @@ def mat_forged_dark_iron(name="ForgedDarkIron"):
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     cr = ramp.color_ramp
     cr.elements[0].position = 0.18
-    cr.elements[0].color = hex_lin("#212429")
+    cr.elements[0].color = hex_lin(dark)
     cr.elements[1].position = 0.52
-    cr.elements[1].color = hex_lin("#2A2D32")
+    cr.elements[1].color = hex_lin(mid)
     el2 = cr.elements.new(0.84)
-    el2.color = hex_lin("#4A4F57")
+    el2.color = hex_lin(hi)
     nt.links.new(h_comb.outputs["Value"], ramp.inputs["Fac"])
 
     # Burnished forged edge highlight on rivets, collar chamfers, and lever housing corners
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     edge_hi = nt.nodes.new("ShaderNodeMapRange")
-    edge_hi.inputs["From Min"].default_value = 0.515
-    edge_hi.inputs["From Max"].default_value = 0.600
+    edge_hi.inputs["From Min"].default_value = 0.512
+    edge_hi.inputs["From Max"].default_value = 0.592
     edge_hi.inputs["To Min"].default_value = 0.0
-    edge_hi.inputs["To Max"].default_value = 0.44
+    edge_hi.inputs["To Max"].default_value = edge_gain
     edge_hi.clamp = True
     nt.links.new(geom.outputs["Pointiness"], edge_hi.inputs["Value"])
 
     mix_edge = nt.nodes.new("ShaderNodeMix")
     mix_edge.data_type = "RGBA"
-    mix_edge.inputs["B"].default_value = hex_lin("#585E68")
+    mix_edge.inputs["B"].default_value = hex_lin(edge_col)
     nt.links.new(edge_hi.outputs["Result"], mix_edge.inputs["Factor"])
     nt.links.new(ramp.outputs["Color"], mix_edge.inputs["A"])
 
@@ -2691,12 +2711,12 @@ def mat_forged_dark_iron(name="ForgedDarkIron"):
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 16
     ao.only_local = True
-    ao.inputs["Distance"].default_value = 0.28
+    ao.inputs["Distance"].default_value = 0.24
 
     ao_r = nt.nodes.new("ShaderNodeMapRange")
     ao_r.inputs["From Min"].default_value = 0.15
     ao_r.inputs["From Max"].default_value = 0.86
-    ao_r.inputs["To Min"].default_value = 0.18
+    ao_r.inputs["To Min"].default_value = 0.20
     ao_r.inputs["To Max"].default_value = 1.0
     ao_r.clamp = True
     nt.links.new(ao.outputs["AO"], ao_r.inputs["Value"])
@@ -2709,9 +2729,201 @@ def mat_forged_dark_iron(name="ForgedDarkIron"):
     nt.links.new(ao_mix.outputs["Result"], bsdf.inputs["Base Color"])
 
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.72
-    bump.inputs["Distance"].default_value = 0.015
+    bump.inputs["Strength"].default_value = 0.76
+    bump.inputs["Distance"].default_value = 0.016
     nt.links.new(h_comb.outputs["Value"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def mat_loki_walnut_inlay_cap(name="LokiWalnutInlayCap"):
+    """
+    R9 AAA Loki pedestal top cap & lever grip shader:
+      - Top cap (Z > 1.175m): inlaid warm weathered walnut wood (#3E2412 -> #6F4423 -> #9A6538)
+        with marquetry grain & carved inner bevel ring, framed inside a dark hammered forged-iron rim
+        (#1E2228 -> #454C57 with burnished rim catchlight #6E7785) around r > 0.226m or chamfer edges!
+      - Lever wooden grip handle (Z <= 1.175m): pure rich warm weathered walnut wood!
+    """
+    mat, nt, bsdf = _new_mat(name, roughness=0.56, preview_metallic=0.18)
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    sep_p = nt.nodes.new("ShaderNodeSeparateXYZ")
+    sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
+    nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
+
+    tex = nt.nodes.new("ShaderNodeTexCoord")
+
+    # 1. Warm weathered walnut wood grain (stretched along X on cap / arm)
+    mp_w = nt.nodes.new("ShaderNodeMapping")
+    mp_w.inputs["Scale"].default_value = (2.0, 12.0, 7.0)
+    nt.links.new(tex.outputs["Object"], mp_w.inputs["Vector"])
+
+    w_noise = nt.nodes.new("ShaderNodeTexNoise")
+    w_noise.inputs["Scale"].default_value = 6.2
+    w_noise.inputs["Detail"].default_value = 9.0
+    w_noise.inputs["Roughness"].default_value = 0.68
+    w_noise.inputs["Distortion"].default_value = 0.9
+    nt.links.new(mp_w.outputs["Vector"], w_noise.inputs["Vector"])
+
+    w_wave = nt.nodes.new("ShaderNodeTexWave")
+    w_wave.wave_type = "BANDS"
+    w_wave.bands_direction = "Y"
+    w_wave.inputs["Scale"].default_value = 5.4
+    w_wave.inputs["Distortion"].default_value = 4.6
+    w_wave.inputs["Detail"].default_value = 5.0
+    nt.links.new(mp_w.outputs["Vector"], w_wave.inputs["Vector"])
+
+    w_fac = nt.nodes.new("ShaderNodeMath")
+    w_fac.operation = "MULTIPLY_ADD"
+    w_fac.inputs[1].default_value = 0.58
+    nt.links.new(w_noise.outputs["Fac"], w_fac.inputs[0])
+    w_ws = nt.nodes.new("ShaderNodeMath")
+    w_ws.operation = "MULTIPLY"
+    w_ws.inputs[1].default_value = 0.42
+    nt.links.new(w_wave.outputs["Fac"], w_ws.inputs[0])
+    nt.links.new(w_ws.outputs["Value"], w_fac.inputs[2])
+
+    walnut_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    cr_w = walnut_ramp.color_ramp
+    cr_w.elements[0].position = 0.14
+    cr_w.elements[0].color = hex_lin("#382010")
+    cr_w.elements[1].position = 0.48
+    cr_w.elements[1].color = hex_lin("#6B4021")
+    ew2 = cr_w.elements.new(0.84)
+    ew2.color = hex_lin("#9A6538")
+    ew3 = cr_w.elements.new(0.97)
+    ew3.color = hex_lin("#B57D4A")
+    nt.links.new(w_fac.outputs["Value"], walnut_ramp.inputs["Fac"])
+
+    # 2. Radial forged-iron rim mask on the octagonal top cap (Z > 1.175)
+    vec_xy = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(sep_p.outputs["X"], vec_xy.inputs["X"])
+    nt.links.new(sep_p.outputs["Y"], vec_xy.inputs["Y"])
+    rad_xy = nt.nodes.new("ShaderNodeVectorMath")
+    rad_xy.operation = "LENGTH"
+    nt.links.new(vec_xy.outputs["Vector"], rad_xy.inputs[0])
+
+    is_cap_z = nt.nodes.new("ShaderNodeMapRange")
+    is_cap_z.inputs["From Min"].default_value = 1.170
+    is_cap_z.inputs["From Max"].default_value = 1.182
+    is_cap_z.clamp = True
+    nt.links.new(sep_p.outputs["Z"], is_cap_z.inputs["Value"])
+
+    # Outer radial forged-iron rim (r > 0.215) OR chamfered cap edge wall (normal.z < 0.85)
+    rad_rim = nt.nodes.new("ShaderNodeMapRange")
+    rad_rim.inputs["From Min"].default_value = 0.206
+    rad_rim.inputs["From Max"].default_value = 0.222
+    rad_rim.clamp = True
+    nt.links.new(rad_xy.outputs["Value"], rad_rim.inputs["Value"])
+
+    side_rim = nt.nodes.new("ShaderNodeMapRange")
+    side_rim.inputs["From Min"].default_value = 0.90
+    side_rim.inputs["From Max"].default_value = 0.68
+    side_rim.clamp = True
+    nt.links.new(sep_n.outputs["Z"], side_rim.inputs["Value"])
+
+    rim_any = nt.nodes.new("ShaderNodeMath")
+    rim_any.operation = "MAXIMUM"
+    nt.links.new(rad_rim.outputs["Result"], rim_any.inputs[0])
+    nt.links.new(side_rim.outputs["Result"], rim_any.inputs[1])
+
+    iron_mask = nt.nodes.new("ShaderNodeMath")
+    iron_mask.operation = "MULTIPLY"
+    iron_mask.use_clamp = True
+    nt.links.new(rim_any.outputs["Value"], iron_mask.inputs[0])
+    nt.links.new(is_cap_z.outputs["Result"], iron_mask.inputs[1])
+
+    # Recessed dark bezel groove right where inlaid walnut meets forged-iron rim (r ~ 0.206)
+    groove_sub = nt.nodes.new("ShaderNodeMath")
+    groove_sub.operation = "SUBTRACT"
+    groove_sub.inputs[1].default_value = 0.204
+    nt.links.new(rad_xy.outputs["Value"], groove_sub.inputs[0])
+    groove_abs = nt.nodes.new("ShaderNodeMath")
+    groove_abs.operation = "ABSOLUTE"
+    nt.links.new(groove_sub.outputs["Value"], groove_abs.inputs[0])
+    groove_band = nt.nodes.new("ShaderNodeMapRange")
+    groove_band.inputs["From Min"].default_value = 0.0
+    groove_band.inputs["From Max"].default_value = 0.015
+    groove_band.inputs["To Min"].default_value = 1.0
+    groove_band.inputs["To Max"].default_value = 0.0
+    groove_band.clamp = True
+    nt.links.new(groove_abs.outputs["Value"], groove_band.inputs["Value"])
+
+    bezel_groove = nt.nodes.new("ShaderNodeMath")
+    bezel_groove.operation = "MULTIPLY"
+    bezel_groove.use_clamp = True
+    nt.links.new(groove_band.outputs["Result"], bezel_groove.inputs[0])
+    nt.links.new(is_cap_z.outputs["Result"], bezel_groove.inputs[1])
+
+    # 3. Hammered forged-iron outer rim color + burnished bevel catchlight
+    vor_i = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor_i.feature = "F1"
+    vor_i.inputs["Scale"].default_value = 30.0
+    nt.links.new(tex.outputs["Object"], vor_i.inputs["Vector"])
+
+    iron_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    cr_i = iron_ramp.color_ramp
+    cr_i.elements[0].position = 0.16
+    cr_i.elements[0].color = hex_lin("#1D2026")
+    cr_i.elements[1].position = 0.56
+    cr_i.elements[1].color = hex_lin("#323740")
+    ei2 = cr_i.elements.new(0.88)
+    ei2.color = hex_lin("#59616E")
+    nt.links.new(vor_i.outputs["Distance"], iron_ramp.inputs["Fac"])
+
+    edge_hi = nt.nodes.new("ShaderNodeMapRange")
+    edge_hi.inputs["From Min"].default_value = 0.512
+    edge_hi.inputs["From Max"].default_value = 0.595
+    edge_hi.inputs["To Min"].default_value = 0.0
+    edge_hi.inputs["To Max"].default_value = 0.52
+    edge_hi.clamp = True
+    nt.links.new(geom.outputs["Pointiness"], edge_hi.inputs["Value"])
+
+    iron_burnish = nt.nodes.new("ShaderNodeMix")
+    iron_burnish.data_type = "RGBA"
+    iron_burnish.inputs["B"].default_value = hex_lin("#768090")
+    nt.links.new(edge_hi.outputs["Result"], iron_burnish.inputs["Factor"])
+    nt.links.new(iron_ramp.outputs["Color"], iron_burnish.inputs["A"])
+
+    # Combine walnut wood inlay + dark forged-iron outer rim + dark recessed bezel groove
+    cap_mix = nt.nodes.new("ShaderNodeMix")
+    cap_mix.data_type = "RGBA"
+    nt.links.new(iron_mask.outputs["Value"], cap_mix.inputs["Factor"])
+    nt.links.new(walnut_ramp.outputs["Color"], cap_mix.inputs["A"])
+    nt.links.new(iron_burnish.outputs["Result"], cap_mix.inputs["B"])
+
+    groove_mix = nt.nodes.new("ShaderNodeMix")
+    groove_mix.data_type = "RGBA"
+    groove_mix.inputs["B"].default_value = hex_lin("#120A05")
+    nt.links.new(bezel_groove.outputs["Value"], groove_mix.inputs["Factor"])
+    nt.links.new(cap_mix.outputs["Result"], groove_mix.inputs["A"])
+    nt.links.new(groove_mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+    # Bump: rich walnut wood grain + raised forged-iron outer rim lip + deep carved bezel seam
+    h_mix = nt.nodes.new("ShaderNodeMix")
+    h_mix.data_type = "FLOAT"
+    nt.links.new(iron_mask.outputs["Value"], h_mix.inputs["Factor"])
+    nt.links.new(w_fac.outputs["Value"], h_mix.inputs["A"])
+    rim_lift = nt.nodes.new("ShaderNodeMath")
+    rim_lift.operation = "MULTIPLY_ADD"
+    rim_lift.inputs[1].default_value = 0.45
+    rim_lift.inputs[2].default_value = 0.72
+    nt.links.new(vor_i.outputs["Distance"], rim_lift.inputs[0])
+    nt.links.new(rim_lift.outputs["Value"], h_mix.inputs["B"])
+
+    h_carved = nt.nodes.new("ShaderNodeMath")
+    h_carved.operation = "SUBTRACT"
+    nt.links.new(h_mix.outputs["Result"], h_carved.inputs[0])
+    g_depth = nt.nodes.new("ShaderNodeMath")
+    g_depth.operation = "MULTIPLY"
+    g_depth.inputs[1].default_value = 0.65
+    nt.links.new(bezel_groove.outputs["Value"], g_depth.inputs[0])
+    nt.links.new(g_depth.outputs["Value"], h_carved.inputs[1])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.85
+    bump.inputs["Distance"].default_value = 0.022
+    nt.links.new(h_carved.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
@@ -2724,10 +2936,15 @@ def mat_antique_hammered_bronze(
     verdigris="#263932",
     soot="#1A150E",
     verdigris_amt=0.40,
+    ao_distance=0.075,
+    crev_max=0.62,
+    crev_strength=0.72,
+    edge_col=None,
+    edge_gain=0.36,
 ):
     """
-    R8 AAA weathered antique hammered Norse bronze (#5C4626 -> #8E6E3B -> #B59254)
-    with Voronoi hammer dimples, burnished antique rim catchlights, and dark verdigris/soot crevice AO.
+    R9 AAA weathered antique hammered Norse bronze with Voronoi hammer dimples,
+    burnished antique rim catchlights, and deep hand-carved verdigris/soot cavity AO.
     """
     mat, nt, bsdf = _new_mat(name, roughness=0.46, preview_metallic=0.84)
     tex = nt.nodes.new("ShaderNodeTexCoord")
@@ -2773,31 +2990,30 @@ def mat_antique_hammered_bronze(
     # Subtle antique burnish on raised collar trim lips, rivets, and mask brow/horn ridges
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     edge_hi = nt.nodes.new("ShaderNodeMapRange")
-    edge_hi.inputs["From Min"].default_value = 0.516
-    edge_hi.inputs["From Max"].default_value = 0.605
+    edge_hi.inputs["From Min"].default_value = 0.520
+    edge_hi.inputs["From Max"].default_value = 0.610
     edge_hi.inputs["To Min"].default_value = 0.0
-    edge_hi.inputs["To Max"].default_value = 0.36
+    edge_hi.inputs["To Max"].default_value = edge_gain
     edge_hi.clamp = True
     nt.links.new(geom.outputs["Pointiness"], edge_hi.inputs["Value"])
 
     mix_edge = nt.nodes.new("ShaderNodeMix")
     mix_edge.data_type = "RGBA"
-    mix_edge.inputs["B"].default_value = hex_lin(hi)
+    mix_edge.inputs["B"].default_value = hex_lin(edge_col if edge_col is not None else hi)
     nt.links.new(edge_hi.outputs["Result"], mix_edge.inputs["Factor"])
     nt.links.new(ramp.outputs["Color"], mix_edge.inputs["A"])
 
-    # Tight raytraced crevice AO driving dark soot + aged verdigris strictly inside collar seams & rivet bases
-    # (Distance=0.075 keeps exposed hammered bronze faces unmistakably #5C4626 -> #8E6E3B -> #B59254!)
+    # Raytraced cavity AO driving dark soot + aged verdigris into recessed relief pockets
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 16
     ao.only_local = True
-    ao.inputs["Distance"].default_value = 0.075
+    ao.inputs["Distance"].default_value = ao_distance
 
-    # Inverted crevice mask: concentrates dark soot/verdigris strictly in tight seams & rivet roots
+    # Inverted crevice mask: concentrates dark soot/verdigris into carved cavities & seam roots
     crev_mask = nt.nodes.new("ShaderNodeMapRange")
-    crev_mask.inputs["From Min"].default_value = 0.12
-    crev_mask.inputs["From Max"].default_value = 0.62
-    crev_mask.inputs["To Min"].default_value = 0.72
+    crev_mask.inputs["From Min"].default_value = 0.14
+    crev_mask.inputs["From Max"].default_value = crev_max
+    crev_mask.inputs["To Min"].default_value = crev_strength
     crev_mask.inputs["To Max"].default_value = 0.0
     crev_mask.clamp = True
     nt.links.new(ao.outputs["AO"], crev_mask.inputs["Value"])
@@ -2825,8 +3041,8 @@ def mat_antique_hammered_bronze(
     nt.links.new(final_col.outputs["Result"], bsdf.inputs["Base Color"])
 
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.66
-    bump.inputs["Distance"].default_value = 0.014
+    bump.inputs["Strength"].default_value = 0.72
+    bump.inputs["Distance"].default_value = 0.016
     nt.links.new(h_comb.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
@@ -3013,37 +3229,37 @@ def mat_glacier_ice(name="GlacierIce", seed_shift=0.0):
     nt.links.new(snow_final_fac.outputs["Value"], top_mix.inputs["Factor"])
     nt.links.new(ice_core.outputs["Result"], top_mix.inputs["A"])
 
-    # Vertical fractured cliff walls: cool glacier-turquoise keel -> translucent aqua-ice -> pale milky ice -> frost lip
+    # Vertical fractured cliff walls: deep translucent icy blue-aqua sidewalls -> crisp snowy frost top bevel!
     cliff_z = nt.nodes.new("ShaderNodeMapRange")
-    cliff_z.inputs["From Min"].default_value = -0.72
-    cliff_z.inputs["From Max"].default_value = 0.03
+    cliff_z.inputs["From Min"].default_value = -0.82
+    cliff_z.inputs["From Max"].default_value = 0.072
     cliff_z.clamp = True
     nt.links.new(sep_p.outputs["Z"], cliff_z.inputs["Value"])
 
     cliff_ramp = nt.nodes.new("ShaderNodeValToRGB")
     el0 = cliff_ramp.color_ramp.elements[0]
     el0.position = 0.0
-    el0.color = hex_lin("#3E7E95")
+    el0.color = hex_lin("#195975")
     el1 = cliff_ramp.color_ramp.elements[1]
     el1.position = 0.42
-    el1.color = hex_lin("#74B5C9")
+    el1.color = hex_lin("#3690AE")
     el2 = cliff_ramp.color_ramp.elements.new(0.80)
-    el2.color = hex_lin("#CEE5EE")
-    el3 = cliff_ramp.color_ramp.elements.new(0.97)
+    el2.color = hex_lin("#7EC6DA")
+    el3 = cliff_ramp.color_ramp.elements.new(0.95)
     el3.color = hex_lin("#F8FCFE")
     nt.links.new(cliff_z.outputs["Result"], cliff_ramp.inputs["Fac"])
 
     # Blend vertical cliffs with crisp fracture veins so side cliffs also show crystalline turquoise cracks!
     cliff_vein = nt.nodes.new("ShaderNodeMix")
     cliff_vein.data_type = "RGBA"
-    cliff_vein.inputs["Factor"].default_value = 0.32
+    cliff_vein.inputs["Factor"].default_value = 0.28
     nt.links.new(cliff_ramp.outputs["Color"], cliff_vein.inputs["A"])
     nt.links.new(crack_ramp.outputs["Color"], cliff_vein.inputs["B"])
 
-    # Blend fractured cliffs -> top milky-white crystalline deck by normal.z
+    # Crisp transition from sheer translucent icy blue-aqua cliff walls to powdery snowy-frost top deck!
     top_mask = nt.nodes.new("ShaderNodeMapRange")
-    top_mask.inputs["From Min"].default_value = 0.38
-    top_mask.inputs["From Max"].default_value = 0.72
+    top_mask.inputs["From Min"].default_value = 0.54
+    top_mask.inputs["From Max"].default_value = 0.80
     top_mask.clamp = True
     nt.links.new(sep_n.outputs["Z"], top_mask.inputs["Value"])
 
@@ -3441,59 +3657,87 @@ def bm_add_dragonhead_sculpture(bm, origin, scale, mat_wood, mat_bronze, mat_hor
             riv_mat = m_socket if (k % 2 == 0 or not is_hi) else mat_bronze
             bm_add_rivet(bm, c_pos + radial, radial.normalized(), 0.023 * sc, 0.019 * sc, riv_mat)
 
-    # 3. Broad Sculpted Viking Dragon Cranium & Sharply Beveled Upper Snout
+    # 3. Sleek Sculpted Norse Viking Dragon Cranium & Tapered Upper Snout (R9 in-place refinement:
+    #    preserves exact vert/tri counts while sculpting away boxy muzzle into a sleek Oseberg carving!)
     head_base = p3 + Vector((0.0, -0.02 * sc, 0.04 * sc))
     snout_pts = [
         head_base + Vector((0.0, -0.16 * sc, 0.04 * sc)),
-        head_base + Vector((0.0, 0.05 * sc, 0.16 * sc)),
-        head_base + Vector((0.0, 0.32 * sc, 0.15 * sc)),
-        head_base + Vector((0.0, 0.56 * sc, 0.095 * sc)),
-        head_base + Vector((0.0, 0.72 * sc, 0.185 * sc)),
+        head_base + Vector((0.0, 0.06 * sc, 0.165 * sc)),
+        head_base + Vector((0.0, 0.33 * sc, 0.155 * sc)),
+        head_base + Vector((0.0, 0.56 * sc, 0.105 * sc)),
+        head_base + Vector((0.0, 0.75 * sc, 0.195 * sc)),
     ]
-    snout_rads = [0.245 * sc, 0.258 * sc, 0.192 * sc, 0.152 * sc, 0.104 * sc]
+    snout_rads = [0.236 * sc, 0.234 * sc, 0.160 * sc, 0.112 * sc, 0.062 * sc]
 
     def snout_profile(ang, frac, r):
         ca, sa = math.cos(ang), math.sin(ang)
-        # Sharper chiseled dorsal bridge & angular jaw planes
-        x = ca * r * (1.12 if frac < 0.45 else 0.94)
-        crest = 1.0 + 0.14 * max(0.0, sa) * (0.4 + 0.6 * frac)
-        y = sa * r * (0.94 * crest if sa > 0 else 0.52)
+        # Progressive sleek Norse muzzle taper + sculpted gothic dorsal nasal keel (no boxy brick!)
+        w_taper = lerp(1.08, 0.70, smoothstep(0.22, 1.0, frac))
+        crown_pinch = 1.0 - (0.20 * (sa * sa) if sa > 0.0 else 0.08 * (sa * sa))
+        x = ca * r * w_taper * crown_pinch
+        crest = 1.0 + 0.22 * (max(0.0, sa) ** 1.6) * (0.35 + 0.65 * frac)
+        y = sa * r * (0.94 * crest if sa > 0 else lerp(0.54, 0.40, frac))
         return (x, y)
 
     bm_add_tube_along_curve(bm, snout_pts, snout_rads, n_segs, mat_wood, profile_fn=snout_profile)
 
-    # Sharply beveled carved oak nasal bridge & upturned flared snout crest
+    # Sculpted tapered dorsal nasal bridge crest (in-place vertex taper on beveled box -> ZERO topology change!)
+    v_before = len(bm.verts)
     bm_add_box(
         bm,
-        head_base + Vector((0.0, 0.48 * sc, 0.205 * sc)),
-        (0.165 * sc, 0.34 * sc, 0.088 * sc),
+        head_base + Vector((0.0, 0.45 * sc, 0.195 * sc)),
+        (0.115 * sc, 0.36 * sc, 0.068 * sc),
         mat_wood,
-        rot=(-0.18, 0.0, 0.0),
+        rot=(-0.14, 0.0, 0.0),
         bevel=0.014 * sc if is_hi else 0.0,
     )
+    bm.verts.ensure_lookup_table()
+    for v in bm.verts[v_before:]:
+        ly = (v.co.y - (head_base.y + 0.27 * sc)) / max(1e-5, 0.36 * sc)
+        t_tip = clamp01(ly)
+        # Taper cleanly toward snout tip & pinch top edge into a sharp carved Norse ridge
+        dx = v.co.x - head_base.x
+        dz_top = clamp01((v.co.z - (head_base.z + 0.16 * sc)) / max(1e-5, 0.08 * sc))
+        v.co.x = head_base.x + dx * lerp(1.00, 0.42, t_tip) * lerp(1.0, 0.68, dz_top)
+        v.co.z += (0.018 * math.sin(t_tip * math.pi) + 0.022 * (t_tip ** 2)) * sc
+
     if is_hi:
-        # Chiseled flared nostril bosses on snout tip
+        # Sleek swept-back teardrop nostril ridges hugging tapered muzzle tip (no boxy corner cubes!)
         for side in (-1.0, 1.0):
+            v_before = len(bm.verts)
             bm_add_box(
                 bm,
-                head_base + Vector((side * 0.088 * sc, 0.61 * sc, 0.175 * sc)),
-                (0.068 * sc, 0.115 * sc, 0.065 * sc),
+                head_base + Vector((side * 0.056 * sc, 0.61 * sc, 0.168 * sc)),
+                (0.046 * sc, 0.112 * sc, 0.046 * sc),
                 mat_wood,
-                rot=(-0.22, side * -0.25, side * -0.22),
+                rot=(-0.22, side * -0.34, side * -0.28),
                 bevel=0.010 * sc,
             )
+            bm.verts.ensure_lookup_table()
+            for v in bm.verts[v_before:]:
+                t_n = clamp01((v.co.y - (head_base.y + 0.55 * sc)) / max(1e-5, 0.12 * sc))
+                v.co.x = lerp(v.co.x, head_base.x + side * 0.036 * sc, t_n * 0.45)
 
-    # 4. Broad Snarling Lower Jaw (angled open downward at +Y with sharp hooked Viking chin)
+    # 4. Sleek Tapered Snarling Lower Jaw (angled open downward at +Y with hooked sculpted Viking chin)
     jaw_pts = [
         head_base + Vector((0.0, -0.05 * sc, -0.07 * sc)),
-        head_base + Vector((0.0, 0.20 * sc, -0.155 * sc)),
-        head_base + Vector((0.0, 0.45 * sc, -0.225 * sc)),
-        head_base + Vector((0.0, 0.61 * sc, -0.135 * sc)),
+        head_base + Vector((0.0, 0.21 * sc, -0.155 * sc)),
+        head_base + Vector((0.0, 0.46 * sc, -0.215 * sc)),
+        head_base + Vector((0.0, 0.64 * sc, -0.118 * sc)),
     ]
-    jaw_rads = [0.180 * sc, 0.145 * sc, 0.108 * sc, 0.068 * sc]
-    bm_add_tube_along_curve(bm, jaw_pts, jaw_rads, 6 if is_hi else 5, mat_wood, aspect_xy=(1.08, 0.58))
+    jaw_rads = [0.166 * sc, 0.124 * sc, 0.084 * sc, 0.044 * sc]
 
-    # 5. Sweeping Curved Horns + Ear/Mane Fins + Sharp Beveled Brow Crests + Cheek Scales + Iron-Rimmed Amber Eyes + Sharp Fangs
+    def jaw_profile(ang, frac, r):
+        ca, sa = math.cos(ang), math.sin(ang)
+        w_j = lerp(1.06, 0.72, frac)
+        chin_pinch = 1.0 - 0.18 * max(0.0, -sa)
+        x = ca * r * w_j * chin_pinch
+        y = sa * r * (0.52 if sa > 0 else 0.72)
+        return (x, y)
+
+    bm_add_tube_along_curve(bm, jaw_pts, jaw_rads, 6 if is_hi else 5, mat_wood, profile_fn=jaw_profile)
+
+    # 5. Sweeping Curved Horns + Ear/Mane Fins + Sculpted Tapered Brow Crests + Sleek Cheek Scales + Iron-Rimmed Amber Eyes + Sharp Fangs
     horn_segs = 6 if is_hi else 5
     for side in (-1.0, 1.0):
         # R7: Slightly thicker, bolder sweeping curved Viking dragon horns (exact same segs/verts/tris!)
@@ -3521,87 +3765,104 @@ def bm_add_dragonhead_sculpture(bm, origin, scale, mat_wood, mat_bronze, mat_hor
             ]
             bm_add_tube_along_curve(bm, m_pts, [0.046 * sc, 0.030 * sc, 0.010 * sc], 5, mat_wood, aspect_xy=(0.65, 1.25))
 
-        # Sharper chiseled angular brow crest flaring dramatically over recessed eye socket
+        # Sculpted tapered angular brow arch sweeping cleanly from nasal ridge back over recessed eye socket
+        v_before = len(bm.verts)
         bm_add_box(
             bm,
-            head_base + Vector((side * 0.222 * sc, 0.145 * sc, 0.245 * sc)),
-            (0.132 * sc, 0.33 * sc, 0.078 * sc),
+            head_base + Vector((side * 0.195 * sc, 0.145 * sc, 0.238 * sc)),
+            (0.104 * sc, 0.32 * sc, 0.064 * sc),
             mat_wood,
-            rot=(0.24, side * -0.38, side * -0.24),
+            rot=(0.24, side * -0.40, side * -0.26),
             bevel=0.012 * sc if is_hi else 0.0,
         )
+        bm.verts.ensure_lookup_table()
+        for v in bm.verts[v_before:]:
+            t_fwd = clamp01((v.co.y - (head_base.y - 0.02 * sc)) / max(1e-5, 0.32 * sc))
+            # Taper front brow smoothly into nasal bridge while flaring rear brow dramatically outward!
+            v.co.x = lerp(v.co.x, head_base.x + side * 0.115 * sc, (t_fwd ** 1.4) * 0.55)
+            v.co.z += (0.014 * math.sin(t_fwd * math.pi) - 0.018 * t_fwd) * sc
 
-        # Layered carved cheek scale plates below & behind eye
+        # Streamlined carved cheek scale ridges tucked smoothly along tapered jawline
         if is_hi:
-            for cs_idx, (cy, cz, rot_z) in enumerate(((0.12, 0.035, -0.14), (-0.02, 0.020, -0.22), (-0.14, 0.005, -0.28))):
+            for cs_idx, (cy, cz, rot_z) in enumerate(((0.12, 0.032, -0.18), (-0.02, 0.018, -0.24), (-0.14, 0.004, -0.28))):
+                v_before = len(bm.verts)
                 bm_add_box(
                     bm,
-                    head_base + Vector((side * (0.214 - cs_idx * 0.008) * sc, cy * sc, cz * sc)),
-                    (0.088 * sc, 0.140 * sc, 0.064 * sc),
+                    head_base + Vector((side * (0.190 - cs_idx * 0.006) * sc, cy * sc, cz * sc)),
+                    (0.066 * sc, 0.132 * sc, 0.054 * sc),
                     mat_wood,
-                    rot=(-0.12, side * 0.24, side * rot_z),
+                    rot=(-0.14, side * 0.28, side * rot_z),
                     bevel=0.010 * sc,
                 )
+                bm.verts.ensure_lookup_table()
+                for v in bm.verts[v_before:]:
+                    t_c = clamp01((v.co.y - (head_base.y + (cy - 0.07) * sc)) / max(1e-5, 0.14 * sc))
+                    v.co.x = lerp(v.co.x, head_base.x + side * 0.135 * sc, t_c * 0.35)
         else:
+            v_before = len(bm.verts)
             bm_add_box(
                 bm,
-                head_base + Vector((side * 0.208 * sc, 0.07 * sc, 0.035 * sc)),
-                (0.098 * sc, 0.23 * sc, 0.068 * sc),
+                head_base + Vector((side * 0.184 * sc, 0.07 * sc, 0.032 * sc)),
+                (0.076 * sc, 0.22 * sc, 0.056 * sc),
                 mat_wood,
-                rot=(-0.12, side * 0.20, side * -0.18),
+                rot=(-0.14, side * 0.24, side * -0.22),
                 bevel=0.0,
             )
+            bm.verts.ensure_lookup_table()
+            for v in bm.verts[v_before:]:
+                t_c = clamp01((v.co.y - (head_base.y - 0.04 * sc)) / max(1e-5, 0.22 * sc))
+                v.co.x = lerp(v.co.x, head_base.x + side * 0.115 * sc, t_c * 0.42)
 
         # Dark iron-rimmed recessed eye socket + recessed warm-amber glowing eye orb!
-        eye_c = head_base + Vector((side * 0.228 * sc, 0.16 * sc, 0.145 * sc))
+        eye_c = head_base + Vector((side * 0.205 * sc, 0.16 * sc, 0.145 * sc))
         sock_prof = [
-            (0.062 * sc, -0.020 * sc),
-            (0.072 * sc, 0.018 * sc),
-            (0.066 * sc, 0.032 * sc),
-            (0.048 * sc, 0.028 * sc),
-            (0.044 * sc, -0.010 * sc),
+            (0.060 * sc, -0.020 * sc),
+            (0.070 * sc, 0.018 * sc),
+            (0.064 * sc, 0.032 * sc),
+            (0.046 * sc, 0.028 * sc),
+            (0.042 * sc, -0.010 * sc),
         ]
         bm_add_lathe(bm, eye_c, sock_prof, 8 if is_hi else 6, m_socket, axis="X", cap_bottom=False, cap_top=False)
         eye_prof = [
             (0.008 * sc, -0.025 * sc),
-            (0.046 * sc, 0.002 * sc),
-            (0.034 * sc, 0.022 * sc),
+            (0.044 * sc, 0.002 * sc),
+            (0.033 * sc, 0.022 * sc),
             (0.008 * sc, 0.028 * sc),
         ]
         bm_add_lathe(bm, eye_c, eye_prof, 6 if is_hi else 5, mat_eye, axis="X")
 
-        # Sharper Beveled Upper & Lower Dragon Fangs (fiercer tapered Norse dentition!)
+        # Sharper Beveled Upper & Lower Dragon Fangs aligned cleanly inside sleek tapered jaws!
         if is_hi:
             upper_teeth = (
-                (0.56, 0.048, -0.112, 0.031),
-                (0.43, 0.050, -0.068, 0.024),
-                (0.31, 0.048, -0.048, 0.022),
-                (0.20, 0.042, -0.038, 0.019),
+                (0.56, 0.048, -0.108, 0.028, 0.064),
+                (0.43, 0.050, -0.066, 0.023, 0.074),
+                (0.31, 0.048, -0.046, 0.021, 0.082),
+                (0.20, 0.042, -0.036, 0.018, 0.088),
             )
             lower_teeth = (
-                (0.50, -0.158, -0.032, 0.026),
-                (0.37, -0.152, -0.060, 0.021),
-                (0.25, -0.132, -0.060, 0.018),
+                (0.50, -0.152, -0.030, 0.024, 0.054),
+                (0.37, -0.148, -0.058, 0.020, 0.066),
+                (0.25, -0.130, -0.058, 0.017, 0.074),
             )
         else:
-            upper_teeth = ((0.52, 0.044, -0.105, 0.028), (0.35, 0.042, -0.058, 0.022))
-            lower_teeth = ((0.47, -0.155, -0.036, 0.024),)
+            upper_teeth = ((0.52, 0.044, -0.102, 0.026, 0.068), (0.35, 0.042, -0.056, 0.021, 0.080))
+            lower_teeth = ((0.47, -0.150, -0.034, 0.022, 0.058),)
 
-        for fy, fz, tip_z, rad in upper_teeth:
+        for fy, fz, tip_z, rad, fx in upper_teeth:
             bm_add_cylinder(
                 bm,
-                head_base + Vector((side * 0.094 * sc, fy * sc, fz * sc)),
-                head_base + Vector((side * 0.088 * sc, (fy + 0.020) * sc, tip_z * sc)),
+                head_base + Vector((side * fx * sc, fy * sc, fz * sc)),
+                head_base + Vector((side * (fx - 0.005) * sc, (fy + 0.020) * sc, tip_z * sc)),
                 rad * sc,
                 0.003 * sc,
                 4,
                 mat_horn,
             )
-        for fy, fz, tip_z, rad in lower_teeth:
+        for fy, fz, tip_z, rad, fx in lower_teeth:
             bm_add_cylinder(
                 bm,
-                head_base + Vector((side * 0.078 * sc, fy * sc, fz * sc)),
-                head_base + Vector((side * 0.074 * sc, (fy + 0.018) * sc, tip_z * sc)),
+                head_base + Vector((side * fx * sc, fy * sc, fz * sc)),
+                head_base + Vector((side * (fx - 0.004) * sc, (fy + 0.018) * sc, tip_z * sc)),
                 rad * sc,
                 0.003 * sc,
                 4,
@@ -3913,6 +4174,10 @@ def bake_cycles_textures(obj, model_id, out_dir, ao_floor=0.36, tex_size=TEX_SIZ
             er = int(clamp(round(emit_px[i] * 255.0), 0, 255))
             eg = int(clamp(round(emit_px[i + 1] * 255.0), 0, 255))
             eb = int(clamp(round(emit_px[i + 2] * 255.0), 0, 255))
+            if model_id == "midgard_gather_totem":
+                # Guarantee ZERO stray bottom-post or cyan/blue emissive bleed outside carved amber Elder Futhark glyphs!
+                if py >= int(tex_size * 0.67) or px >= int(tex_size * 0.38) or eb > er:
+                    er = eg = eb = 0
             if er < 5 and eg < 5 and eb < 5:
                 er = eg = eb = 0
             else:
@@ -5131,20 +5396,21 @@ def build_glacier_floe_variant(model_id):
         r_var = clamp(r_var, 0.72, 1.24)
         base_pts.append((math.cos(a) * rx * r_var, math.sin(a) * ry * r_var))
 
-    # Multi-tier glacial ice slab profile:
-    #   Top flat walkable inner ring: Z = +0.040
-    #   Top outer snow shoulder:      Z = +0.035 (r = 0.96)
-    #   Beveled upper ice rim:        Z = -0.055 (r = 1.01)
-    #   Jagged mid-cliff fracture:    Z = -0.340 (r = 1.05 + jitter)
-    #   Lower submerged ice shelf:    Z = -0.580 (r = 0.93 + jitter)
-    #   Submerged tapered keel base:  Z = -0.740 (r = 0.76)
+    # R9 thick, heavy floating 3D glacier block profile (+40% heavier vertical ice slab volume & sheer
+    # icy blue-aqua cliff sidewalls, strictly preserving MaxY in [0.01, 0.08] and MinY in [-0.85, -0.65]!):
+    #   Top flat walkable inner ring: Z = +0.072
+    #   Top crisp snow-frost bevel:   Z = +0.068 (r = 0.96)
+    #   Sheer upper ice cliff rim:    Z = -0.025 (r = 1.01)
+    #   Deep vertical mid cliff wall: Z = -0.440 (r = 1.03 + jitter)
+    #   Full-width lower cliff slab:  Z = -0.710 (r = 1.01 + jitter)
+    #   Heavy submerged keel base:    Z = -0.815 (r = 0.86)
     tiers = [
-        (0.62, 0.040, 0.000, 0.000),  # 0 inner top deck (perfectly flat for walking!)
-        (0.95, 0.036, 0.004, 0.003),  # 1 top outer shoulder
-        (1.01, -0.055, 0.035, 0.025), # 2 beveled upper rim
-        (1.04, -0.340, 0.095, 0.065), # 3 jagged mid fracture ledge
-        (0.92, -0.580, 0.080, 0.055), # 4 lower shelf
-        (0.74, -0.740, 0.055, 0.030), # 5 submerged keel base
+        (0.64, 0.072, 0.000, 0.000),  # 0 inner top deck (perfectly flat for walking!)
+        (0.96, 0.068, 0.004, 0.002),  # 1 crisp snowy frost top bevel shoulder
+        (1.01, -0.025, 0.028, 0.016), # 2 sheer upper ice cliff crest
+        (1.03, -0.440, 0.068, 0.040), # 3 deep vertical mid fracture cliff wall
+        (1.01, -0.710, 0.058, 0.032), # 4 heavy full-width lower glacier wall
+        (0.86, -0.815, 0.038, 0.015), # 5 solid submerged glacier keel base
     ]
 
     rings = []
@@ -5156,9 +5422,9 @@ def build_glacier_floe_variant(model_id):
             ring.append(bm.verts.new(Vector((px * rm, py * rm, zm))))
         rings.append(ring)
 
-    # Top walkable center hub at Z = +0.040
-    top_center = bm.verts.new(Vector((0.0, 0.0, 0.040)))
-    bot_center = bm.verts.new(Vector((0.0, 0.0, -0.745)))
+    # Top walkable center hub at Z = +0.072, solid keel center at Z = -0.820
+    top_center = bm.verts.new(Vector((0.0, 0.0, 0.072)))
+    bot_center = bm.verts.new(Vector((0.0, 0.0, -0.820)))
 
     for i in range(n):
         ni = (i + 1) % n
@@ -5308,19 +5574,34 @@ def build_deathrun_loki_pedestal():
     img_col, img_hgt, img_emi = make_loki_rune_belt_images()
     m_base = mat_charcoal_slate("LokiBaseSlate", moss_z=-1.0, moss_strength=0.0)
     m_oak = mat_loki_charred_oak("LokiCharredOakCol", axis="Z", is_cap=False)
-    m_cap = mat_loki_charred_oak("LokiCharredOakCap", axis="X", is_cap=True)
-    m_iron = mat_forged_dark_iron("LokiForgedIron")
+    m_cap = mat_loki_walnut_inlay_cap("LokiWalnutInlayCap")
+    m_iron = mat_forged_dark_iron("LokiForgedIron", edge_col="#727B8A", edge_gain=0.52)
     m_bronze = mat_antique_hammered_bronze(
         "LokiAntiqueBronze",
-        dark="#5C4626",
-        mid="#96743D",
-        hi="#C8A25E",
-        verdigris="#28352E",
-        soot="#1A130A",
-        verdigris_amt=0.18,
+        dark="#362411",
+        mid="#6E5128",
+        hi="#A88246",
+        verdigris="#1E2C24",
+        soot="#0E0905",
+        verdigris_amt=0.22,
+        ao_distance=0.18,
+        crev_max=0.86,
+        crev_strength=0.88,
+        edge_col="#C29B58",
+        edge_gain=0.42,
     )
     m_belt = mat_loki_rune_belt("LokiRuneBelt", img_col, img_hgt, img_emi)
-    mats = [m_base, m_oak, m_cap, m_iron, m_bronze, m_belt]
+    m_lever_iron = mat_forged_dark_iron(
+        "LokiLeverWarmIron",
+        dark="#282625",
+        mid="#3E3B39",
+        hi="#645D56",
+        edge_col="#B8A48E",
+        edge_gain=0.68,
+        roughness=0.34,
+        preview_metallic=0.90,
+    )
+    mats = [m_base, m_oak, m_cap, m_iron, m_bronze, m_belt, m_lever_iron]
 
     rot8 = math.pi / 8.0
 
@@ -5336,21 +5617,21 @@ def build_deathrun_loki_pedestal():
         bm_add_cylinder(bm, (0.0, 0.0, zr - 0.018), (0.0, 0.0, zr + 0.018), 0.284, 0.284, 8, 3, rot_phase=rot8)
     bm_add_cylinder(bm, (0.0, 0.0, 0.66), (0.0, 0.0, 1.09), 0.268, 0.272, 8, 1, rot_phase=rot8)
 
-    # 3. Riveted iron upper collar + warmer aged chamfered timber cap disc
-    bm_add_cylinder(bm, (0.0, 0.0, 1.08), (0.0, 0.0, 1.18), 0.292, 0.295, 8, 3, rot_phase=rot8)
+    # 3. Riveted dark forged-iron upper collar + inlaid warm weathered walnut wood cap inside forged-iron rim
+    bm_add_cylinder(bm, (0.0, 0.0, 1.08), (0.0, 0.0, 1.185), 0.296, 0.300, 8, 3, rot_phase=rot8)
     for i in range(8):
         a = i * (2.0 * math.pi / 8.0)
-        bm_add_rivet(bm, (math.cos(a) * 0.288, math.sin(a) * 0.288, 1.13), (math.cos(a), math.sin(a), 0.0), 0.018, 0.016, 3)
+        bm_add_rivet(bm, (math.cos(a) * 0.294, math.sin(a) * 0.294, 1.132), (math.cos(a), math.sin(a), 0.0), 0.020, 0.019, 3)
     bm_add_lathe(
         bm,
         (0.0, 0.0, 1.18),
-        [(0.288, 0.0), (0.296, 0.036), (0.262, 0.064)],
+        [(0.294, 0.0), (0.302, 0.036), (0.268, 0.064)],
         8,
         2,
         rot_phase=rot8,
     )
 
-    # 4. Sharper Sculpted Burnished-Bronze Horned Loki Mask Relief on front (+Y = +Z_unity)
+    # 4. Sharper Sculpted Deep-Carved Antique-Bronze Horned Loki Mask Relief on front (+Y = +Z_unity)
     # Recessed dark-iron backing medallion behind bronze mask for sharp silhouette separation
     bm_add_box(bm, (0.0, 0.262, 0.875), (0.185, 0.025, 0.245), 3, bevel=0.010)
     # Faceted angular bronze mask face plate (tapered chin & sculpted cheekbones)
@@ -5375,19 +5656,19 @@ def build_deathrun_loki_pedestal():
         ]
         bm_add_tube_along_curve(bm, h_pts, [0.028, 0.021, 0.014, 0.005], 6, 4)
 
-    # 5. Heavy 3D wrought-iron side lever housing + angled pull lever arm with warm wooden grip off +X
-    bm_add_box(bm, (0.27, 0.0, 0.89), (0.06, 0.22, 0.30), 3, bevel=0.01)
-    for sy in (-0.068, 0.068):
-        bm_add_box(bm, (0.35, sy, 0.89), (0.15, 0.036, 0.24), 3, bevel=0.012)
-    bm_add_cylinder(bm, (0.36, -0.105, 0.86), (0.36, 0.105, 0.86), 0.026, 0.026, 6, 4)
+    # 5. Thickened (+45% cross-section!) warm-iron specular side lever housing + heavy pull lever shaft off +X
+    bm_add_box(bm, (0.275, 0.0, 0.89), (0.088, 0.27, 0.34), 6, bevel=0.014)
+    for sy in (-0.092, 0.092):
+        bm_add_box(bm, (0.370, sy, 0.89), (0.195, 0.052, 0.28), 6, bevel=0.015)
+    bm_add_cylinder(bm, (0.375, -0.138, 0.86), (0.375, 0.138, 0.86), 0.038, 0.038, 6, 4)
 
-    p_piv = Vector((0.36, 0.0, 0.86))
+    p_piv = Vector((0.375, 0.0, 0.86))
     arm_dir = Vector((math.cos(math.radians(36.0)), 0.0, math.sin(math.radians(36.0))))
-    p_mid = p_piv + arm_dir * 0.32
-    p_end = p_piv + arm_dir * 0.50
-    bm_add_cylinder(bm, p_piv, p_mid, 0.026, 0.020, 6, 3)
-    bm_add_cylinder(bm, p_mid - arm_dir * 0.02, p_end, 0.036, 0.030, 8, 2)
-    bm_add_cylinder(bm, p_end, p_end + arm_dir * 0.03, 0.032, 0.020, 8, 3)
+    p_mid = p_piv + arm_dir * 0.31
+    p_end = p_piv + arm_dir * 0.49
+    bm_add_cylinder(bm, p_piv, p_mid, 0.038, 0.030, 6, 6)
+    bm_add_cylinder(bm, p_mid - arm_dir * 0.02, p_end, 0.052, 0.044, 8, 2)
+    bm_add_cylinder(bm, p_end, p_end + arm_dir * 0.032, 0.046, 0.029, 8, 6)
 
     def assign_loki_uv(mesh, uv_layer):
         for poly in mesh.polygons:
@@ -5467,7 +5748,16 @@ def build_midgard_gather_totem():
     m_front = mat_detail_image("TotemFront", f_col, f_hgt, f_emi, roughness=0.78, bump_strength=1.0, emi_strength=3.7, bump_dist=0.044)
     m_side = mat_detail_image("TotemSide", s_col, s_hgt, None, roughness=0.78, bump_strength=0.98, bump_dist=0.042)
     m_oak_arm = mat_dark_oak("TotemArmOak", axis="X", dark="#22160E", mid="#3A2619", hi="#563B26", bump_strength=0.72)
-    m_iron = mat_wrought_iron("TotemIron", dark="#1D2026", mid="#383E47", hi="#6A7382", roughness=0.38, preview_metallic=0.88)
+    m_iron = mat_forged_dark_iron(
+        "TotemIron",
+        dark="#1C2026",
+        mid="#363D47",
+        hi="#626D7D",
+        edge_col="#9AA7BA",
+        edge_gain=0.68,
+        roughness=0.34,
+        preview_metallic=0.90,
+    )
     m_leather = mat_dark_leather("TotemLeather")
     m_horn = mat_detail_image("TotemHornIvory", h_col, h_hgt, None, roughness=0.48, bump_strength=0.46)
     m_collar = mat_detail_image("TotemHornCollar", c_col, c_hgt, None, roughness=0.36, bump_strength=0.68)
@@ -5515,17 +5805,17 @@ def build_midgard_gather_totem():
     for tz in (0.37, 0.65, 2.38, 2.66):
         bm_add_box(bm, (0.0, 0.0, tz), (0.498, 0.498, 0.028), 2, bevel=0.006)
 
-    # 2. Four riveted dark wrought-iron reinforcing straps with forged bevels & sheen wrapping all 4 sides
+    # 2. Four thickened (+35%+ relief depth!) riveted forged-iron reinforcing collars with burnished rim catchlights
     band_zs = (0.30, 0.74, 1.87, 2.31)
-    hw_band = 0.255
+    hw_band = 0.262
     for bz in band_zs:
-        bm_add_box(bm, (0.0, 0.0, bz), (hw_band * 2.0, hw_band * 2.0, 0.076), 3, bevel=0.010)
+        bm_add_box(bm, (0.0, 0.0, bz), (hw_band * 2.0, hw_band * 2.0, 0.088), 3, bevel=0.013)
         for rx in (-0.15, 0.0, 0.15):
-            bm_add_rivet(bm, (rx, hw_band + 0.001, bz), (0.0, 1.0, 0.0), 0.019, 0.017, 3)
-            bm_add_rivet(bm, (rx, -(hw_band + 0.001), bz), (0.0, -1.0, 0.0), 0.019, 0.017, 3)
+            bm_add_rivet(bm, (rx, hw_band + 0.001, bz), (0.0, 1.0, 0.0), 0.022, 0.023, 3)
+            bm_add_rivet(bm, (rx, -(hw_band + 0.001), bz), (0.0, -1.0, 0.0), 0.022, 0.023, 3)
         for ry in (-0.12, 0.12):
-            bm_add_rivet(bm, (hw_band + 0.001, ry, bz), (1.0, 0.0, 0.0), 0.019, 0.017, 3)
-            bm_add_rivet(bm, (-(hw_band + 0.001), ry, bz), (-1.0, 0.0, 0.0), 0.019, 0.017, 3)
+            bm_add_rivet(bm, (hw_band + 0.001, ry, bz), (1.0, 0.0, 0.0), 0.022, 0.023, 3)
+            bm_add_rivet(bm, (-(hw_band + 0.001), ry, bz), (-1.0, 0.0, 0.0), 0.022, 0.023, 3)
 
     # 3. Two thick curved weathered-oak side bracket hooks (±X) angled upward (~42 deg)
     for sx in (-1.0, 1.0):
@@ -5548,12 +5838,12 @@ def build_midgard_gather_totem():
         )
         bm_add_box(bm, (sx * 0.27, 0.0, 1.97), (0.09, 0.11, 0.11), 2, rot=(0.0, sx * -0.45, 0.0))
 
-    # 4. Hero Gjallarhorn mounted slightly downward & gracefully diagonal across front (+Y/+Z_unity)
-    #    Heavy bronze bell hangs lower-right; weathered dark-banded horn curves naturally up toward left mouthpiece!
-    h_p0 = Vector((0.50, 0.46, 1.12))
-    h_p1 = Vector((0.15, 0.44, 0.99))
-    h_p2 = Vector((-0.26, 0.41, 1.20))
-    h_p3 = Vector((-0.56, 0.37, 1.58))
+    # 4. Hero Gjallarhorn shifted +0.11m forward (+Y = +Z_unity) & draped cleanly inside the open gap
+    #    between Rune 4 (Z >= 1.24m) and Rune 5 (Z <= 0.94m) so it NEVER clips across the 4th glowing rune!
+    h_p0 = Vector((0.50, 0.57, 1.07))
+    h_p1 = Vector((0.15, 0.55, 0.95))
+    h_p2 = Vector((-0.26, 0.52, 1.13))
+    h_p3 = Vector((-0.56, 0.48, 1.50))
 
     h_steps = 12
     h_segs = 10

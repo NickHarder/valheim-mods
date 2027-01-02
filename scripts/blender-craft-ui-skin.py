@@ -436,60 +436,78 @@ def craft_hub_window_frame() -> None:
     d_outer = sdf_rounded_rect(xx, yy, W * 0.5, H * 0.5, W * 0.5 - 4.0, H * 0.5 - 4.0, 24.0)
     alpha = 1.0 - smoothstep(-1.5, 1.5, d_outer)
 
-    # 1. Deepened dark-walnut -> rich charred-oak horizontal planks with bolder plank contrast!
+    # 1. Deepened dark-walnut -> rich charred-oak horizontal planks with +30% deeper bevel shadows & contrast!
     # Seams at 128, 256, 384, 512, 640, 768, 896 — aligns seamlessly with 64px 9-slice border!
     albedo, height, ao = generate_wood_planks(
-        xx, yy, "#22130A", "#482D1B", plank_spacing=128.0, seam_offset=0.0, seed=17, seam_width=5.8
+        xx, yy, "#1D1008", "#472B19", plank_spacing=128.0, seam_offset=0.0, seed=17, seam_width=7.4
     )
-    # Extra charred-oak horizontal fiber contrast & subtle per-plank richness
+    # Pronounced 3D chamfered plank bevel profile (top sunlit oak lip + grounded lower plank shadow)
     plank_id = np.floor(yy / 128.0)
-    plank_tone = 0.90 + 0.20 * _hash2(plank_id, np.ones_like(plank_id), 193)
+    plank_v = np.mod(yy, 128.0) / 128.0
+    plank_top_lip = smoothstep(0.04, 0.12, plank_v) * (1.0 - smoothstep(0.12, 0.24, plank_v))
+    plank_bot_sh = smoothstep(0.76, 0.95, plank_v)
+    plank_tone = 0.88 + 0.24 * _hash2(plank_id, np.ones_like(plank_id), 193)
     char_fiber = np.sin(yy * 0.58 + fbm_noise(xx * 0.010, yy * 0.09, octaves=3, seed=23) * 5.8) * 0.5 + 0.5
-    albedo = np.clip(albedo * plank_tone[..., None] * (0.88 + 0.24 * char_fiber[..., None]), 0.0, 1.0)
-    height += (char_fiber - 0.5) * 0.045
+    albedo = np.clip(albedo * plank_tone[..., None] * (0.85 + 0.28 * char_fiber[..., None]), 0.0, 1.0)
+    height += (char_fiber - 0.5) * 0.058 + plank_top_lip * 0.085 - plank_bot_sh * 0.065
+    ao *= (1.0 - 0.24 * plank_bot_sh)
     metallic = np.full((H, W), 0.05, dtype=np.float32)
-    roughness = np.full((H, W), 0.64, dtype=np.float32)
+    roughness = np.full((H, W), 0.62, dtype=np.float32)
 
-    # Charred-oak border vignette strictly inside 64px border (=128px in 2x) so center [128..896] stretches cleanly!
-    d_inner_panel = sdf_rounded_rect(xx, yy, W * 0.5, H * 0.5, W * 0.5 - 38.0, H * 0.5 - 38.0, 12.0)
-    inner_shadow = smoothstep(-74.0, 0.0, d_inner_panel) * (1.0 - smoothstep(-2.0, 2.0, d_inner_panel))
-    ao *= (1.0 - 0.40 * inner_shadow)
-    albedo *= (1.0 - 0.14 * inner_shadow)[..., None]
+    # Deepened recessed inner-frame drop shadow strictly inside 64px border (=128px in 2x) so center [128..896] stretches cleanly!
+    d_inner_panel = sdf_rounded_rect(xx, yy, W * 0.5, H * 0.5, W * 0.5 - 44.0, H * 0.5 - 44.0, 12.0)
+    in_panel = 1.0 - smoothstep(-2.0, 2.0, d_inner_panel)
+    inner_shadow = smoothstep(-82.0, 0.0, d_inner_panel) * in_panel
+    inner_lip_trench = smoothstep(-18.0, 0.0, d_inner_panel) * in_panel
+    top_cast = (1.0 - smoothstep(42.0, 118.0, yy)) * in_panel
+    left_cast = (1.0 - smoothstep(42.0, 108.0, xx)) * in_panel
+    ao *= (1.0 - 0.54 * inner_shadow - 0.24 * inner_lip_trench - 0.18 * top_cast - 0.14 * left_cast)
+    ao = np.clip(ao, 0.16, 1.0)
+    albedo *= (1.0 - 0.20 * inner_shadow)[..., None]
+    height -= 0.09 * inner_lip_trench
 
-    # 2. Outer dark hammered wrought-iron + charred oak molded perimeter frame (~34px in 2x = 17px at 512)
+    # 2. Chunky Hammered Forged-Iron + Engraved Antique-Bronze Perimeter Frame (~40px in 2x = 20px at 512, +30% bevel contrast!)
     in_frame = (1.0 - smoothstep(-1.5, 1.5, d_outer)) * smoothstep(-2.0, 2.0, d_inner_panel)
-    frame_dist_out = np.clip(-d_outer, 0.0, 40.0)
-    frame_dist_in = np.clip(d_inner_panel, 0.0, 40.0)
+    frame_dist_out = np.clip(-d_outer, 0.0, 48.0)
+    frame_dist_in = np.clip(d_inner_panel, 0.0, 48.0)
 
-    hammer_n = fbm_noise(xx * 0.09, yy * 0.09, octaves=3, seed=41)
-    iron_col = hex_rgb("#221E1D") * (0.85 + 0.34 * hammer_n[..., None])
-    timber_frame_col = hex_rgb("#3A2416") * (0.82 + 0.36 * hammer_n[..., None])
-    gold_molding_col = hex_rgb("#C89748") * (0.88 + 0.24 * hammer_n[..., None])
+    hammer_n = fbm_noise(xx * 0.10, yy * 0.10, octaves=3, seed=41)
+    hammer_fine = value_noise(xx * 0.24, yy * 0.24, seed=47)
+    iron_col = hex_rgb("#1B1817") * (0.80 + 0.44 * hammer_n[..., None])
+    bronze_track_col = hex_rgb("#5A3B20") * (0.80 + 0.44 * hammer_n[..., None])
+    gold_molding_col = hex_rgb("#D6A24C") * (0.86 + 0.28 * hammer_n[..., None])
 
-    # Subtle Norse crosshatch engraving along outer border band (frame_dist_out in 12..24)
-    in_engrave = smoothstep(10.0, 13.0, frame_dist_out) * (1.0 - smoothstep(23.0, 26.0, frame_dist_out))
+    # Deep carved Norse crosshatch diamond engraving along bronze mid-track (frame_dist_out in 14..32)
+    in_engrave = smoothstep(12.5, 15.5, frame_dist_out) * (1.0 - smoothstep(29.5, 32.5, frame_dist_out))
     diag1 = np.abs(np.sin((xx + yy) * 0.22))
     diag2 = np.abs(np.sin((xx - yy) * 0.22))
-    crosshatch = (1.0 - smoothstep(0.0, 0.35, np.minimum(diag1, diag2))) * in_engrave
+    crosshatch = (1.0 - smoothstep(0.0, 0.38, np.minimum(diag1, diag2))) * in_engrave
 
-    is_iron_rim = (1.0 - smoothstep(8.0, 11.5, frame_dist_out)) * in_frame
-    is_gold_hairline = (1.0 - smoothstep(4.5, 7.5, frame_dist_in)) * in_frame
+    is_iron_rim = (1.0 - smoothstep(10.5, 13.5, frame_dist_out)) * in_frame
+    iron_rim_prof = np.sin(np.clip(frame_dist_out / 12.5, 0.0, 1.0) * math.pi)
+    is_gold_hairline = (1.0 - smoothstep(6.0, 9.5, frame_dist_in)) * in_frame
+    gold_bead_prof = np.sin(np.clip(frame_dist_in / 8.0, 0.0, 1.0) * math.pi)
     is_mid_track = np.clip(in_frame - is_iron_rim - is_gold_hairline, 0.0, 1.0)
 
+    # Crisp dark recessed bevel channels separating outer forged-iron rim, mid bronze track & inner gold bead!
+    trench_out = (1.0 - smoothstep(0.0, 3.6, np.abs(frame_dist_out - 12.5))) * in_frame
+    trench_in = (1.0 - smoothstep(0.0, 3.2, np.abs(frame_dist_in - 8.2))) * in_frame
+
     frame_h = (
-        0.74 * is_iron_rim
-        + (0.64 - 0.08 * crosshatch) * is_mid_track
-        + (0.70 + 0.09 * (1.0 - np.abs(frame_dist_in - 3.0) / 4.0)) * is_gold_hairline
-        + 0.03 * (hammer_n - 0.5) * in_frame
+        (0.76 + 0.16 * iron_rim_prof) * is_iron_rim
+        + (0.68 - 0.14 * crosshatch) * is_mid_track
+        + (0.76 + 0.16 * gold_bead_prof) * is_gold_hairline
+        - 0.14 * np.maximum(trench_out, trench_in)
+        + (0.045 * (hammer_n - 0.5) + 0.025 * (hammer_fine - 0.5)) * in_frame
     )
     frame_col = (
-        iron_col * is_iron_rim[..., None]
-        + timber_frame_col * is_mid_track[..., None]
+        (iron_col * (0.85 + 0.42 * iron_rim_prof[..., None])) * is_iron_rim[..., None]
+        + (bronze_track_col * (1.0 - 0.25 * crosshatch[..., None])) * is_mid_track[..., None]
         + gold_molding_col * is_gold_hairline[..., None]
     )
-    frame_met = 0.88 * is_iron_rim + 0.16 * is_mid_track + 0.86 * is_gold_hairline
-    frame_rough = 0.36 * is_iron_rim + 0.56 * is_mid_track + 0.26 * is_gold_hairline
-    frame_ao = 1.0 - 0.36 * crosshatch - 0.28 * (1.0 - smoothstep(0.0, 3.0, np.abs(frame_dist_out - 10.0))) * in_frame
+    frame_met = 0.90 * is_iron_rim + 0.52 * is_mid_track + 0.90 * is_gold_hairline
+    frame_rough = 0.30 * is_iron_rim + 0.44 * is_mid_track + 0.22 * is_gold_hairline
+    frame_ao = np.clip(1.0 - 0.48 * crosshatch - 0.46 * trench_out - 0.40 * trench_in, 0.20, 1.0)
 
     albedo = albedo * (1.0 - in_frame[..., None]) + frame_col * in_frame[..., None]
     height = height * (1.0 - in_frame) + frame_h * in_frame
@@ -498,16 +516,16 @@ def craft_hub_window_frame() -> None:
     ao = ao * (1.0 - in_frame) + frame_ao * in_frame
 
     # 3. Bold Carved Warm-Gold Celtic Triquetra/Knotwork Inlays in TOP-LEFT and TOP-RIGHT title header corners
-    # Strictly inside the 64px border (128px in 2x): anchored at (36, 36) with size 91 -> ends at 127px!
-    draw_celtic_triquetra_corner(xx, yy, 36.0, 36.0, 1.0, 1.0, 91.0, albedo, height, metallic, roughness, ao)
-    draw_celtic_triquetra_corner(xx, yy, W - 36.0, 36.0, -1.0, 1.0, 91.0, albedo, height, metallic, roughness, ao)
+    # Strictly inside the 64px border (128px in 2x): anchored at (40, 40) with size 87 -> ends at 127px!
+    draw_celtic_triquetra_corner(xx, yy, 40.0, 40.0, 1.0, 1.0, 87.0, albedo, height, metallic, roughness, ao)
+    draw_celtic_triquetra_corner(xx, yy, W - 40.0, 40.0, -1.0, 1.0, 87.0, albedo, height, metallic, roughness, ao)
 
     # 4. Crisp Chunky Hammered-Iron Corner L-Brackets with Bold Metallic Rivets at all 4 corners
     # Strictly inside 126px (=63px at 512, cleanly within 64px 9-slice border!)
-    bracket_iron = hex_rgb("#393533")
-    rivet_iron = hex_rgb("#908A83")
+    bracket_iron = hex_rgb("#35312F")
+    rivet_iron = hex_rgb("#9B958E")
     arm_len = 124.0
-    arm_thick = 40.0
+    arm_thick = 42.0
 
     for cx, cy, sx, sy in [
         (4.0, 4.0, 1.0, 1.0),
@@ -525,29 +543,29 @@ def craft_hub_window_frame() -> None:
         d_br = np.minimum(np.minimum(d_h_arm, d_v_arm), d_gusset)
         d_br = np.maximum(d_br, d_outer)
 
-        # Crisp drop shadow under bracket onto wood/frame
-        sh_mask = (1.0 - smoothstep(0.0, 11.0, d_br)) * smoothstep(-1.0, 2.0, d_br)
-        ao *= (1.0 - 0.58 * sh_mask)
+        # Deepened crisp drop shadow under bracket onto wood/frame
+        sh_mask = (1.0 - smoothstep(0.0, 14.0, d_br)) * smoothstep(-1.0, 2.0, d_br)
+        ao *= (1.0 - 0.72 * sh_mask)
 
         br_mask = 1.0 - smoothstep(-1.5, 1.5, d_br)
-        br_bevel = smoothstep(0.0, 8.0, -d_br)
-        br_h = 0.82 + 0.11 * br_bevel + 0.035 * (hammer_n - 0.5)
-        br_col = bracket_iron * (0.86 + 0.36 * hammer_n[..., None]) * (0.82 + 0.30 * br_bevel[..., None])
+        br_bevel = smoothstep(0.0, 9.5, -d_br)
+        br_h = 0.88 + 0.16 * br_bevel + 0.048 * (hammer_n - 0.5)
+        br_col = bracket_iron * (0.82 + 0.42 * hammer_n[..., None]) * (0.78 + 0.36 * br_bevel[..., None])
 
         albedo = albedo * (1.0 - br_mask[..., None]) + br_col * br_mask[..., None]
         height = height * (1.0 - br_mask) + br_h * br_mask
-        metallic = metallic * (1.0 - br_mask) + 0.92 * br_mask
-        roughness = roughness * (1.0 - br_mask) + 0.28 * br_mask
-        ao = ao * (1.0 - br_mask) + (0.84 + 0.16 * br_bevel) * br_mask
+        metallic = metallic * (1.0 - br_mask) + 0.94 * br_mask
+        roughness = roughness * (1.0 - br_mask) + 0.24 * br_mask
+        ao = ao * (1.0 - br_mask) + (0.80 + 0.20 * br_bevel) * br_mask
 
         # 3 Bold Metallic Dome Rivets per corner bracket (apex + horizontal arm + vertical arm)
-        for rx_l, ry_l, rr in [(20.0, 20.0, 10.8), (96.0, 20.0, 9.2), (20.0, 96.0, 9.2)]:
+        for rx_l, ry_l, rr in [(21.0, 21.0, 11.4), (96.0, 21.0, 9.8), (21.0, 96.0, 9.8)]:
             stamp_rivet(
                 xx, yy, cx + sx * rx_l, cy + sy * ry_l, rr,
-                albedo, height, metallic, roughness, ao, rivet_iron, base_h=0.90, dome_h=0.34
+                albedo, height, metallic, roughness, ao, rivet_iron, base_h=0.96, dome_h=0.42
             )
 
-    rgb = shade_surface(albedo, height, metallic, roughness, ao, bump_scale=2.0)
+    rgb = shade_surface(albedo, height, metallic, roughness, ao, bump_scale=2.65)
     rgba = np.concatenate([rgb, alpha[..., None]], axis=-1)
     write_rgba_png(UI_SKIN_DIR / "hub_window_frame.png", downsample_2x(rgba))
 
@@ -746,48 +764,53 @@ def craft_hub_btn_wood() -> None:
     d_outer = sdf_rounded_rect(xx, yy, W * 0.5, H * 0.5, W * 0.5 - 2.0, H * 0.5 - 2.0, 12.0)
     alpha = 1.0 - smoothstep(-1.2, 1.2, d_outer)
 
-    # Richer dark-oak carved timber fill (#341F10 -> #5B381F) with pronounced horizontal oak grain
-    # so the glowing gold active tab & gold CTA button pop dramatically!
+    # Richer dark-oak carved timber fill (#2F1B0D -> #5B371E) with pronounced horizontal oak grain
+    # & +30% deeper bevel contrast so buttons have chunky, tactile depth!
     albedo, height, ao = generate_wood_planks(
-        xx, yy, "#341F10", "#5B381F", plank_spacing=0.0, seed=91, has_seams=False
+        xx, yy, "#2F1B0D", "#5B371E", plank_spacing=0.0, seed=91, has_seams=False
     )
     oak_fiber = np.sin(yy * 0.74 + fbm_noise(xx * 0.015, yy * 0.12, octaves=3, seed=95) * 5.6) * 0.5 + 0.5
     oak_fine = value_noise(xx * 0.032, yy * 0.58, seed=99)
-    height += (oak_fiber - 0.5) * 0.075 + (oak_fine - 0.5) * 0.03
-    albedo = np.clip(albedo * (0.86 + 0.24 * oak_fiber[..., None] + 0.06 * (oak_fine - 0.5)[..., None]), 0.0, 1.0)
+    height += (oak_fiber - 0.5) * 0.10 + (oak_fine - 0.5) * 0.038
+    albedo = np.clip(albedo * (0.84 + 0.28 * oak_fiber[..., None] + 0.08 * (oak_fine - 0.5)[..., None]), 0.0, 1.0)
     metallic = np.full((H, W), 0.05, dtype=np.float32)
-    roughness = np.full((H, W), 0.62, dtype=np.float32)
+    roughness = np.full((H, W), 0.58, dtype=np.float32)
 
-    # Carved wood top specular bevel, subtle recessed edge AO, & grounded bottom shadow
-    d_inner = sdf_rounded_rect(xx, yy, W * 0.5, H * 0.5, W * 0.5 - 12.5, H * 0.5 - 12.5, 6.0)
+    # Chunky carved wood top specular bevel, deep recessed rim AO shadow, & grounded bottom shadow
+    d_inner = sdf_rounded_rect(xx, yy, W * 0.5, H * 0.5, W * 0.5 - 14.0, H * 0.5 - 14.0, 6.5)
     in_wood = 1.0 - smoothstep(-1.2, 1.2, d_inner)
-    wood_bevel = smoothstep(0.0, 14.0, -d_inner) * in_wood
-    recess_edge = (1.0 - smoothstep(0.0, 10.0, -d_inner)) * in_wood
-    height += wood_bevel * 0.15
+    wood_bevel = smoothstep(0.0, 16.0, -d_inner) * in_wood
+    recess_edge = (1.0 - smoothstep(0.0, 12.5, -d_inner)) * in_wood
+    top_cast = (1.0 - smoothstep(13.0, 30.0, yy)) * in_wood
+    height += wood_bevel * 0.24 - recess_edge * 0.08
     v_grad = 1.0 - (yy / H)
-    albedo = np.clip(albedo * (0.76 + 0.34 * v_grad[..., None]), 0.0, 1.0)
-    ao *= (0.74 + 0.26 * smoothstep(0.0, 18.0, H - yy)) * (1.0 - 0.26 * recess_edge)
+    albedo = np.clip(albedo * (0.70 + 0.42 * v_grad[..., None]), 0.0, 1.0)
+    ao *= (0.64 + 0.36 * smoothstep(0.0, 22.0, H - yy)) * (1.0 - 0.48 * recess_edge - 0.20 * top_cast)
+    ao = np.clip(ao, 0.18, 1.0)
 
-    # Subtle dark riveted-iron perimeter border trim (~10.5px in 2x = ~5px at 256)
+    # Chunky hammered forged-iron & burnished antique-bronze perimeter trim (~12px in 2x = 6px at 256)
     in_frame = alpha * smoothstep(-1.2, 1.2, d_inner)
     hammer_n = fbm_noise(xx * 0.16, yy * 0.16, octaves=3, seed=97)
-    rim_prof = np.sin(np.clip(-d_outer / 10.5, 0.0, 1.0) * math.pi)
-    iron_dark = hex_rgb("#1E1D1D")
-    iron_edge = hex_rgb("#4E4A47")
-    frame_col = (iron_dark * (1.0 - rim_prof[..., None]) + iron_edge * rim_prof[..., None]) * (0.86 + 0.30 * hammer_n[..., None])
+    rim_prof = np.sin(np.clip(-d_outer / 12.0, 0.0, 1.0) * math.pi)
+    inner_bronze = (1.0 - smoothstep(0.0, 4.2, np.clip(d_inner, 0.0, 12.0))) * in_frame
+    iron_dark = hex_rgb("#181616")
+    iron_edge = hex_rgb("#58524D")
+    bronze_accent = hex_rgb("#966E3A")
+    iron_base = (iron_dark * (1.0 - rim_prof[..., None]) + iron_edge * rim_prof[..., None]) * (0.82 + 0.38 * hammer_n[..., None])
+    frame_col = iron_base * (1.0 - 0.72 * inner_bronze[..., None]) + (bronze_accent * (0.86 + 0.28 * hammer_n[..., None])) * (0.72 * inner_bronze[..., None])
 
     albedo = albedo * (1.0 - in_frame[..., None]) + frame_col * in_frame[..., None]
-    height = height * (1.0 - in_frame) + (0.74 + 0.14 * rim_prof) * in_frame
-    metallic = metallic * (1.0 - in_frame) + 0.88 * in_frame
-    roughness = roughness * (1.0 - in_frame) + 0.32 * in_frame
-    ao = ao * (1.0 - in_frame) + (0.84 + 0.16 * rim_prof) * in_frame
+    height = height * (1.0 - in_frame) + (0.78 + 0.20 * rim_prof + 0.04 * (hammer_n - 0.5)) * in_frame
+    metallic = metallic * (1.0 - in_frame) + 0.90 * in_frame
+    roughness = roughness * (1.0 - in_frame) + 0.26 * in_frame
+    ao = ao * (1.0 - in_frame) + (0.78 + 0.22 * rim_prof) * in_frame
 
-    # 4 crisp dark riveted-iron corner dome rivets strictly inside 16px (=32px in 2x) border
-    rivet_col = hex_rgb("#7C7772")
-    for rx, ry in [(18.5, 18.5), (W - 18.5, 18.5), (18.5, H - 18.5), (W - 18.5, H - 18.5)]:
-        stamp_rivet(xx, yy, rx, ry, 4.9, albedo, height, metallic, roughness, ao, rivet_col, base_h=0.80, dome_h=0.24)
+    # 4 crisp bold forged-iron corner dome rivets strictly inside 16px (=32px in 2x) border
+    rivet_col = hex_rgb("#8B857F")
+    for rx, ry in [(19.0, 19.0), (W - 19.0, 19.0), (19.0, H - 19.0), (W - 19.0, H - 19.0)]:
+        stamp_rivet(xx, yy, rx, ry, 5.2, albedo, height, metallic, roughness, ao, rivet_col, base_h=0.88, dome_h=0.34)
 
-    rgb = shade_surface(albedo, height, metallic, roughness, ao, bump_scale=1.85)
+    rgb = shade_surface(albedo, height, metallic, roughness, ao, bump_scale=2.45)
     rgba = np.concatenate([rgb, alpha[..., None]], axis=-1)
     write_rgba_png(UI_SKIN_DIR / "hub_btn_wood.png", downsample_2x(rgba))
 
