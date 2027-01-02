@@ -21,6 +21,7 @@ namespace ValheimTrailerDirector.Staging
         public const string DefaultOutputDir = "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/takes";
         public const string DefaultAudioDir = "/Users/nharder/Desktop/Games/valheim-mods/trailers/public/real-audio";
         public const string DefaultRawTakesDir = "/Users/nharder/Desktop/Games/valheim-mods/trailers/raw-takes";
+        public const string DefaultAnimStripsDir = "/Users/nharder/.gemini/antigravity-cli/brain/51749724-5de4-483b-ab28-87a4518f9adb/scratch/anim_strips";
 
         private static readonly string[] HeroGearPrefabs =
         {
@@ -59,11 +60,14 @@ namespace ValheimTrailerDirector.Staging
         public static bool CoDirectEnabled { get; private set; }
         public static bool VerifyGameModesEnabled { get; private set; }
         public static bool ScreenshotsEnabled { get; private set; }
-        public static bool AutoBootEnabled => AutoShootEnabled || CoDirectEnabled || VerifyGameModesEnabled || ScreenshotsEnabled;
+        public static bool VerifyAnimationsEnabled { get; private set; }
+        public static bool AutoBootEnabled => AutoShootEnabled || CoDirectEnabled || VerifyGameModesEnabled || ScreenshotsEnabled || VerifyAnimationsEnabled;
         public static string FilterRaw { get; private set; } = "all";
+        public static string AnimOnlyRaw { get; private set; } = string.Empty;
         public static string OutputDir { get; private set; } = DefaultOutputDir;
         public static string AudioDir { get; private set; } = DefaultAudioDir;
         public static string RawTakesDir { get; private set; } = DefaultRawTakesDir;
+        public static string AnimOutDir { get; private set; } = DefaultAnimStripsDir;
 
         public static bool IsWorldReady { get; private set; }
         public static Vector3 MeadowsAnchorPos { get; private set; }
@@ -76,14 +80,18 @@ namespace ValheimTrailerDirector.Staging
             CoDirectEnabled = ReadEnvFlag("VALHEIM_TRAILER_CODIRECT");
             VerifyGameModesEnabled = ReadEnvFlag("VALHEIM_TRAILER_VERIFY_GAMEMODES");
             ScreenshotsEnabled = ReadEnvFlag("VALHEIM_TRAILER_SCREENSHOTS");
+            VerifyAnimationsEnabled = ReadEnvFlag("VALHEIM_TRAILER_VERIFY_ANIMATIONS");
 
-            if (ScreenshotsEnabled)
+            if (ScreenshotsEnabled || VerifyAnimationsEnabled)
             {
                 AudioListener.volume = 0f;
             }
 
             string filter = Environment.GetEnvironmentVariable("VALHEIM_TRAILER_FILTER");
             FilterRaw = string.IsNullOrWhiteSpace(filter) ? "all" : filter.Trim();
+
+            string animOnly = Environment.GetEnvironmentVariable("VALHEIM_TRAILER_ANIM_ONLY");
+            AnimOnlyRaw = string.IsNullOrWhiteSpace(animOnly) ? string.Empty : animOnly.Trim();
 
             string outDir = Environment.GetEnvironmentVariable("VALHEIM_TRAILER_OUT_DIR");
             OutputDir = string.IsNullOrWhiteSpace(outDir) ? DefaultOutputDir : outDir.Trim();
@@ -93,6 +101,9 @@ namespace ValheimTrailerDirector.Staging
 
             string rawDir = Environment.GetEnvironmentVariable("VALHEIM_TRAILER_RAW_DIR");
             RawTakesDir = string.IsNullOrWhiteSpace(rawDir) ? DefaultRawTakesDir : rawDir.Trim();
+
+            string animOutDir = Environment.GetEnvironmentVariable("VALHEIM_TRAILER_ANIM_OUT_DIR");
+            AnimOutDir = string.IsNullOrWhiteSpace(animOutDir) ? DefaultAnimStripsDir : animOutDir.Trim();
 
             _fejdStartNotified = false;
             _bootTriggered = false;
@@ -112,25 +123,27 @@ namespace ValheimTrailerDirector.Staging
             }
 
             LogInfo(
-                $"Initialized (autoShoot={AutoShootEnabled}, coDirect={CoDirectEnabled}, verify={VerifyGameModesEnabled}, screenshots={ScreenshotsEnabled}, filter='{FilterRaw}', " +
-                $"outDir='{OutputDir}', audioDir='{AudioDir}').");
+                $"Initialized (autoShoot={AutoShootEnabled}, coDirect={CoDirectEnabled}, verify={VerifyGameModesEnabled}, screenshots={ScreenshotsEnabled}, verifyAnimations={VerifyAnimationsEnabled}, animOnly='{AnimOnlyRaw}', filter='{FilterRaw}', " +
+                $"outDir='{OutputDir}', animOutDir='{AnimOutDir}', audioDir='{AudioDir}').");
         }
 
         public static void Tick(float unscaledDeltaTime)
         {
-            if (ScreenshotsEnabled)
+            if (ScreenshotsEnabled || VerifyAnimationsEnabled)
             {
                 AudioListener.volume = 0f;
             }
 
             float dt = Mathf.Clamp(unscaledDeltaTime, 0f, 0.25f);
 
-            if (AutoShootEnabled || VerifyGameModesEnabled || ScreenshotsEnabled)
+            if (AutoShootEnabled || VerifyGameModesEnabled || ScreenshotsEnabled || VerifyAnimationsEnabled)
             {
                 _autoShootWatchdogElapsed += dt;
-                float hardLimitSec = (VerifyGameModesEnabled || ScreenshotsEnabled || string.Equals(FilterRaw, "smoke", StringComparison.OrdinalIgnoreCase))
-                    ? 240f
-                    : 960f;
+                float hardLimitSec = VerifyAnimationsEnabled
+                    ? 480f
+                    : ((VerifyGameModesEnabled || ScreenshotsEnabled || string.Equals(FilterRaw, "smoke", StringComparison.OrdinalIgnoreCase))
+                        ? 240f
+                        : 960f);
                 if (_autoShootWatchdogElapsed >= hardLimitSec)
                 {
                     LogWarning($"Hard watchdog timeout ({hardLimitSec:F0}s) reached; quitting cleanly.");
@@ -239,7 +252,7 @@ namespace ValheimTrailerDirector.Staging
                 IsWorldReady = true;
                 LogInfo($"Stage world ready (player={local.transform.position}, MeadowsAnchor={MeadowsAnchorPos}).");
             }
-            else if (AutoShootEnabled)
+            else if (AutoShootEnabled || VerifyAnimationsEnabled)
             {
                 // Keep our director actor invulnerable and hydrated across mod arena transitions.
                 if (!local.InGodMode())

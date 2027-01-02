@@ -37,9 +37,14 @@ namespace ValheimTrailerDirector
             _harmony.PatchAll(typeof(Plugin).Assembly);
 
             AutoWorldBootstrapper.Initialize(this);
+            if (AutoWorldBootstrapper.VerifyAnimationsEnabled || AutoWorldBootstrapper.ScreenshotsEnabled)
+            {
+                AudioListener.volume = 0f;
+            }
+
             TrailerSceneChoreographer.Initialize(this);
 
-            Logger.LogInfo($"{PluginName} v{PluginVersion} loaded (autoShoot={AutoWorldBootstrapper.AutoShootEnabled}, coDirect={AutoWorldBootstrapper.CoDirectEnabled}, filter='{AutoWorldBootstrapper.FilterRaw}').");
+            Logger.LogInfo($"{PluginName} v{PluginVersion} loaded (autoShoot={AutoWorldBootstrapper.AutoShootEnabled}, coDirect={AutoWorldBootstrapper.CoDirectEnabled}, verifyAnims={AutoWorldBootstrapper.VerifyAnimationsEnabled}, filter='{AutoWorldBootstrapper.FilterRaw}').");
         }
 
         private void Start()

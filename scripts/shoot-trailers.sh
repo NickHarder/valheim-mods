@@ -19,6 +19,7 @@ PLUGIN_STAGE_DLL="${PLUGIN_STAGE_DIR}/ValheimTrailerDirector.dll"
 OUT_DIR="${VALHEIM_TRAILER_OUT_DIR:-${ROOT_DIR}/trailers/public/takes}"
 AUDIO_DIR="${VALHEIM_TRAILER_AUDIO_DIR:-${ROOT_DIR}/trailers/public/real-audio}"
 RAW_DIR="${VALHEIM_TRAILER_RAW_DIR:-${ROOT_DIR}/trailers/raw-takes}"
+ANIM_OUT_DIR="${VALHEIM_TRAILER_ANIM_OUT_DIR:-/Users/nharder/.gemini/antigravity-cli/brain/51749724-5de4-483b-ab28-87a4518f9adb/scratch/anim_strips}"
 
 STEAM_APP_ID="892970"
 
@@ -58,6 +59,12 @@ Usage:
         [F10] Toggle recording -> trailers/raw-takes/codirect_NN.mp4
         [F11] Toggle HUD-less smooth cinema camera
         [F12] Advance & stage next preset scene
+
+  ./scripts/shoot-trailers.sh --verify-animations [--anim-only 1,2,3,4,5] [--no-build]
+      Silently (AudioListener.volume=0) launch Valheim 1.0, capture 3-keyframe animation
+      strips (anim_01_{a,b,c}.png .. anim_10_{a,b,c}.png) + anim_manifest.json, unstage
+      ValheimTrailerDirector via cleanup trap, verify log cleanliness, and stitch horizontal
+      comparison strips + contact sheet via scripts/stitch-anim-strips.py.
 
   ./scripts/shoot-trailers.sh --unstage
       Cleanly remove ValheimTrailerDirector from .valheim-macos-profile/BepInEx/plugins/.
@@ -180,9 +187,31 @@ ensure_steam_running() {
   warn "Steam does not appear to be running. If SteamAPI fails to initialize, start Steam first."
 }
 
+find_pillow_python() {
+  local candidates=(
+    "python3"
+    "/usr/local/bin/python3-intel64"
+    "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3-intel64"
+    "/usr/local/bin/python3"
+    "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3"
+    "/opt/homebrew/bin/python3"
+  )
+  local py
+  for py in "${candidates[@]}"; do
+    if command -v "${py}" >/dev/null 2>&1 || [[ -x "${py}" ]]; then
+      if "${py}" -c "from PIL import Image, ImageDraw" >/dev/null 2>&1; then
+        printf '%s\n' "${py}"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
 main() {
   local mode=""
   local filter_value=""
+  local anim_only_value="${VALHEIM_TRAILER_ANIM_ONLY:-}"
   local no_build=0
 
   if [[ $# -eq 0 ]]; then
@@ -217,6 +246,20 @@ main() {
         filter_value="verify-gamemodes"
         shift
         ;;
+      --verify-animations)
+        mode="verify-animations"
+        filter_value="verify-animations"
+        shift
+        ;;
+      --anim-only)
+        [[ $# -ge 2 ]] || die "--anim-only requires a comma-separated list of sequence indices or slugs (e.g. '1,2,3,4,5')."
+        anim_only_value="$2"
+        if [[ -z "${mode}" ]]; then
+          mode="verify-animations"
+          filter_value="verify-animations"
+        fi
+        shift 2
+        ;;
       --screenshots)
         mode="screenshots"
         filter_value="${VALHEIM_TRAILER_FILTER:-all}"
@@ -247,7 +290,7 @@ main() {
   done
 
   if [[ -z "${mode}" ]]; then
-    die "Specify one of: --smoke, --all, --filter <ids>, --co-direct, or --unstage."
+    die "Specify one of: --smoke, --all, --filter <ids>, --verify-gamemodes, --verify-animations [--anim-only <ids>], --screenshots, --shots <ids>, --co-direct, or --unstage."
   fi
 
   local overlay_bin="${PROFILE_DIR}/ValheimModded.app/Contents/MacOS/Valheim"
@@ -302,6 +345,9 @@ ENTEOF
   chmod +x "${overlay_bin}"
 
   mkdir -p "${OUT_DIR}" "${AUDIO_DIR}" "${RAW_DIR}"
+  if [[ "${mode}" == "verify-animations" ]]; then
+    mkdir -p "${ANIM_OUT_DIR}"
+  fi
 
   local corlib_override_dir=""
   if [[ -d "${PROFILE_DIR}/unstripped_corlib" ]]; then
@@ -323,29 +369,42 @@ ENTEOF
   export VALHEIM_TRAILER_OUT_DIR="${OUT_DIR}"
   export VALHEIM_TRAILER_AUDIO_DIR="${AUDIO_DIR}"
   export VALHEIM_TRAILER_RAW_DIR="${RAW_DIR}"
+  export VALHEIM_TRAILER_ANIM_OUT_DIR="${ANIM_OUT_DIR}"
+  export VALHEIM_TRAILER_ANIM_ONLY="${anim_only_value}"
 
   if [[ "${mode}" == "co-direct" ]]; then
     export VALHEIM_TRAILER_AUTOSHOOT="0"
     export VALHEIM_TRAILER_CODIRECT="1"
     export VALHEIM_TRAILER_VERIFY_GAMEMODES="0"
+    export VALHEIM_TRAILER_VERIFY_ANIMATIONS="0"
     export VALHEIM_TRAILER_SCREENSHOTS="0"
     export VALHEIM_TRAILER_FILTER="all"
   elif [[ "${mode}" == "verify-gamemodes" ]]; then
     export VALHEIM_TRAILER_AUTOSHOOT="0"
     export VALHEIM_TRAILER_CODIRECT="0"
     export VALHEIM_TRAILER_VERIFY_GAMEMODES="1"
+    export VALHEIM_TRAILER_VERIFY_ANIMATIONS="0"
     export VALHEIM_TRAILER_SCREENSHOTS="0"
     export VALHEIM_TRAILER_FILTER="verify-gamemodes"
+  elif [[ "${mode}" == "verify-animations" ]]; then
+    export VALHEIM_TRAILER_AUTOSHOOT="0"
+    export VALHEIM_TRAILER_CODIRECT="0"
+    export VALHEIM_TRAILER_VERIFY_GAMEMODES="0"
+    export VALHEIM_TRAILER_VERIFY_ANIMATIONS="1"
+    export VALHEIM_TRAILER_SCREENSHOTS="0"
+    export VALHEIM_TRAILER_FILTER="verify-animations"
   elif [[ "${mode}" == "screenshots" ]]; then
     export VALHEIM_TRAILER_AUTOSHOOT="0"
     export VALHEIM_TRAILER_CODIRECT="0"
     export VALHEIM_TRAILER_VERIFY_GAMEMODES="0"
+    export VALHEIM_TRAILER_VERIFY_ANIMATIONS="0"
     export VALHEIM_TRAILER_SCREENSHOTS="1"
     export VALHEIM_TRAILER_FILTER="${filter_value:-all}"
   else
     export VALHEIM_TRAILER_AUTOSHOOT="1"
     export VALHEIM_TRAILER_CODIRECT="0"
     export VALHEIM_TRAILER_VERIFY_GAMEMODES="0"
+    export VALHEIM_TRAILER_VERIFY_ANIMATIONS="0"
     export VALHEIM_TRAILER_SCREENSHOTS="0"
     export VALHEIM_TRAILER_FILTER="${filter_value}"
   fi
@@ -370,31 +429,73 @@ ENTEOF
 
   log "Mode          : ${mode}"
   log "Filter        : ${VALHEIM_TRAILER_FILTER}"
-  log "Takes dir     : ${OUT_DIR}"
-  log "Audio dir     : ${AUDIO_DIR}"
+  if [[ "${mode}" == "verify-animations" ]]; then
+    log "Anim only     : ${VALHEIM_TRAILER_ANIM_ONLY:-all}"
+    log "Anim out dir  : ${ANIM_OUT_DIR}"
+  else
+    log "Takes dir     : ${OUT_DIR}"
+    log "Audio dir     : ${AUDIO_DIR}"
+  fi
   log "BepInEx log   : ${log_file}"
   if [[ "${mode}" == "co-direct" ]]; then
     log "Co-Director hotkeys: [F10] Record  |  [F11] Cinema Cam  |  [F12] Next Scene"
     log "Note: ValheimTrailerDirector stays staged for co-directing. Run '--unstage' when done."
   fi
 
+  local caffeinate_sec=240
+  if [[ "${mode}" == "verify-animations" ]]; then
+    caffeinate_sec=500
+  fi
+
   cd "${PROFILE_DIR}"
+  local exit_code=0
   if [[ "${mode}" != "co-direct" ]]; then
-    caffeinate -u -t 240 >/dev/null 2>&1 &
+    caffeinate -u -t "${caffeinate_sec}" >/dev/null 2>&1 &
     (
       sleep 2
       osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Valheim") to true' >/dev/null 2>&1 || true
       sleep 3
       osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Valheim") to true' >/dev/null 2>&1 || true
     ) &
+    set +e
     "${cmd[@]}"
+    exit_code=$?
+    set -e
   else
+    set +e
     "${cmd[@]}"
+    exit_code=$?
+    set -e
   fi
-  local exit_code=$?
 
   log "Valheim exited with code ${exit_code}."
-  if [[ "${mode}" != "co-direct" && -f "${OUT_DIR}/manifest.json" ]]; then
+
+  if [[ "${mode}" == "verify-animations" ]]; then
+    if [[ -f "${log_file}" ]]; then
+      local err_count
+      err_count="$(grep -cE '\[Error[[:space:]]+:|NullReferenceException|MissingMethodException|MissingFieldException' "${log_file}" 2>/dev/null || true)"
+      log "BepInEx log check: ${err_count:-0} error/exception lines detected (${log_file})."
+      grep -E '\[AnimStrips\]' "${log_file}" 2>/dev/null | tail -n 30 || true
+    fi
+
+    if [[ -f "${ANIM_OUT_DIR}/anim_manifest.json" ]]; then
+      log "Animation manifest ready: ${ANIM_OUT_DIR}/anim_manifest.json"
+    else
+      warn "Animation manifest not found at ${ANIM_OUT_DIR}/anim_manifest.json"
+    fi
+
+    local stitch_script="${SCRIPT_DIR}/stitch-anim-strips.py"
+    if [[ -f "${stitch_script}" ]]; then
+      local py_bin=""
+      py_bin="$(find_pillow_python || true)"
+      if [[ -n "${py_bin}" ]]; then
+        log "Stitching animation strips with ${py_bin} ${stitch_script}..."
+        "${py_bin}" "${stitch_script}" --dir "${ANIM_OUT_DIR}" || warn "stitch-anim-strips.py exited non-zero."
+      else
+        warn "No Python 3 interpreter with Pillow (PIL) found; skipping automatic strip stitching."
+      fi
+    fi
+  elif [[ "${mode}" != "co-direct" && -f "${OUT_DIR}/manifest.json" ]]; then
     log "Manifest ready: ${OUT_DIR}/manifest.json"
   fi
   exit "${exit_code}"

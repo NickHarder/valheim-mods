@@ -110,6 +110,17 @@ namespace ValheimTrailerDirector.Staging
                 return;
             }
 
+            if (AutoWorldBootstrapper.VerifyAnimationsEnabled)
+            {
+                if (!_autoShootStarted)
+                {
+                    _autoShootStarted = true;
+                    _host.StartCoroutine(RunAnimationStripCapturePipeline());
+                }
+
+                return;
+            }
+
             if (AutoWorldBootstrapper.VerifyGameModesEnabled)
             {
                 if (!_autoShootStarted)
@@ -7339,6 +7350,1459 @@ namespace ValheimTrailerDirector.Staging
             catch (Exception ex)
             {
                 LogWarning($"WriteManifestJson failed: {ex.Message}");
+            }
+        }
+
+        // =========================================================================
+        // Phase 5 M1: Silent Multi-Frame Live Animation Verification Pipeline
+        // (--verify-animations / VALHEIM_TRAILER_VERIFY_ANIMATIONS=1)
+        // =========================================================================
+
+        private sealed class AnimStripManifestEntry
+        {
+            public int Index;
+            public string Slug;
+            public string Title;
+            public string ModName;
+            public string[] FrameLabels = new string[3];
+            public float[] FrameTimestampsSec = new float[3];
+            public string[] Files = new string[3];
+            public int CapturedFrames;
+            public bool Success;
+            public string Diagnostics = string.Empty;
+            public string Error = string.Empty;
+        }
+
+        private static bool ShouldCaptureAnimSequence(int seqIndex, string slug)
+        {
+            string raw = AutoWorldBootstrapper.AnimOnlyRaw;
+            if (string.IsNullOrWhiteSpace(raw) ||
+                string.Equals(raw, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string numStr = seqIndex.ToString(CultureInfo.InvariantCulture);
+            string paddedStr = seqIndex.ToString("D2", CultureInfo.InvariantCulture);
+            string[] tokens = raw.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string tok = tokens[i].Trim();
+                if (string.Equals(tok, numStr, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(tok, paddedStr, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(tok, "anim_" + paddedStr, StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrEmpty(slug) && string.Equals(tok, slug, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(slug) && slug.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static IEnumerator RunAnimationStripCapturePipeline()
+        {
+            string outDir = AutoWorldBootstrapper.AnimOutDir;
+            Directory.CreateDirectory(outDir);
+
+            LogInfo(
+                $"=== Starting Silent Live Animation Verification Pipeline (animOnly='{AutoWorldBootstrapper.AnimOnlyRaw}', outDir='{outDir}') ===");
+
+            AudioListener.volume = 0f;
+            Cursor.visible = false;
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SuppressPostFxBlur = true;
+            CinemaCameraRig.SuppressStaminaBar = true;
+            HideJotunnDebugInfoPanel();
+            HideTutorialRavens();
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+
+            CameraPostFxSnapshot postFxSnap = SuppressCameraMotionBlurAndDof();
+            List<AnimStripManifestEntry> results = new List<AnimStripManifestEntry>(10);
+
+            var specs = new (int Index, string Slug, string Title, string Mod, string[] Labels, float[] Times, Func<AnimStripManifestEntry, string, IEnumerator> Runner)[]
+            {
+                (1, "01_loki_lever_throw", "Loki Pedestal Lever Throw", "ValheimDeathrun",
+                    new[] { "Frame 1 (t0 Upright)", "Frame 2 (+0.18s Peak Slam)", "Frame 3 (+0.65s Recovery)" },
+                    new[] { 0.00f, 0.18f, 0.65f },
+                    CaptureAnim01_LokiLeverThrow),
+                (2, "02_pendulum_blade_swing", "Pendulum Guillotine Blade Swing", "ValheimDeathrun",
+                    new[] { "Frame 1 (t0 Left Arc)", "Frame 2 (+0.35s Center Sweep)", "Frame 3 (+0.70s Right Arc)" },
+                    new[] { 0.00f, 0.35f, 0.70f },
+                    CaptureAnim02_PendulumBladeSwing),
+                (3, "03_spleef_floe_crumble", "Runic Spleef Glacier Floe Crumble", "ValheimDeathrun",
+                    new[] { "Frame 1 (t0 Intact Floe)", "Frame 2 (+0.30s Molten Tremor)", "Frame 3 (+0.75s Plunge/Tumble)" },
+                    new[] { 0.00f, 0.30f, 0.75f },
+                    CaptureAnim03_SpleefFloeCrumble),
+                (4, "04_prophunt_morph_taunt", "Prop Hunt Morph & Jump-Pirouette Taunt", "ValheimPropHunt",
+                    new[] { "Frame 1 (t0 Grounded Prop)", "Frame 2 (+0.24s Airborne Spin)", "Frame 3 (+0.60s Landing Settle)" },
+                    new[] { 0.00f, 0.24f, 0.60f },
+                    CaptureAnim04_PropHuntMorphTaunt),
+                (5, "05_guesswho_villager_motion", "Guess Who Great Hall Villager Motion", "ValheimPropHunt",
+                    new[] { "Frame 1 (t0 Crowd Idle/Walk)", "Frame 2 (+0.35s Stride/Turn)", "Frame 3 (+0.75s Bench/Stride Delta)" },
+                    new[] { 0.00f, 0.35f, 0.75f },
+                    CaptureAnim05_GuessWhoVillagerMotion),
+                (6, "06_ttt_astrolabe_raven", "TTT Detective Astrolabe & Crime-Scene Raven", "ValheimTTT",
+                    new[] { "Frame 1 (t0 Rotor & Raven)", "Frame 2 (+0.25s Surge & Flap)", "Frame 3 (+0.55s Orbit Progress)" },
+                    new[] { 0.00f, 0.25f, 0.55f },
+                    CaptureAnim06_TttAstrolabeRaven),
+                (7, "07_ttt_bot_corpse_kneel", "TTT Bot Corpse Inspection & Kneel", "ValheimTTT",
+                    new[] { "Frame 1 (t0 Approach)", "Frame 2 (+0.35s Kneel Inspect)", "Frame 3 (+0.85s Weapon Ready)" },
+                    new[] { 0.00f, 0.35f, 0.85f },
+                    CaptureAnim07_TttBotCorpseKneel),
+                (8, "08_flood_ballista_recoil", "Flood Deck Ballista Fire & Recoil", "ValheimFlood",
+                    new[] { "Frame 1 (t0 Ready Aim)", "Frame 2 (+0.15s Recoil & Bolt)", "Frame 3 (+0.55s Yaw Recovery)" },
+                    new[] { 0.00f, 0.15f, 0.55f },
+                    CaptureAnim08_FloodBallistaRecoil),
+                (9, "09_flood_sail_rudder_repair", "Flood Barge Sail, Steering Oar & Repair", "ValheimFlood",
+                    new[] { "Frame 1 (t0 Port Oar & Sail)", "Frame 2 (+0.30s Oar Sweep & Repair)", "Frame 3 (+0.70s Starboard Follow-Through)" },
+                    new[] { 0.00f, 0.30f, 0.70f },
+                    CaptureAnim09_FloodSailRudderRepair),
+                (10, "10_flood_ship_capsize_sink", "Flood Barge Capsize & Plunge", "ValheimFlood",
+                    new[] { "Frame 1 (t0 Afloat)", "Frame 2 (+0.55s Heeled/Listing)", "Frame 3 (+1.25s Plunging Into Waves)" },
+                    new[] { 0.00f, 0.55f, 1.25f },
+                    CaptureAnim10_FloodShipCapsizeSink)
+            };
+
+            try
+            {
+                for (int i = 0; i < specs.Length; i++)
+                {
+                    var spec = specs[i];
+                    if (!ShouldCaptureAnimSequence(spec.Index, spec.Slug))
+                    {
+                        continue;
+                    }
+
+                    AudioListener.volume = 0f;
+                    Cursor.visible = false;
+
+                    string prefix = $"anim_{spec.Index:D2}";
+                    var entry = new AnimStripManifestEntry
+                    {
+                        Index = spec.Index,
+                        Slug = spec.Slug,
+                        Title = spec.Title,
+                        ModName = spec.Mod,
+                        FrameLabels = spec.Labels,
+                        FrameTimestampsSec = spec.Times,
+                        Files = new[]
+                        {
+                            prefix + "_a.png",
+                            prefix + "_b.png",
+                            prefix + "_c.png"
+                        }
+                    };
+                    results.Add(entry);
+
+                    LogInfo($"[AnimStrips] >>> [{spec.Index:D2}/10] Starting '{spec.Slug}' ({spec.Title})...");
+                    yield return RunSafeAnimSequence(entry, outDir, spec.Runner);
+
+                    entry.Success = entry.CapturedFrames == 3 && string.IsNullOrEmpty(entry.Error);
+                    LogInfo(
+                        $"[AnimStrips] <<< [{spec.Index:D2}/10] Finished '{spec.Slug}': frames={entry.CapturedFrames}/3, " +
+                        $"success={entry.Success}, diag='{entry.Diagnostics}', err='{entry.Error}'");
+
+                    // Guaranteed clean teardown between sequences
+                    CinemaCameraRig.Release();
+                    CinemaCameraRig.SuppressAllHuds = true;
+                    CinemaCameraRig.SuppressPostFxBlur = true;
+                    CinemaCameraRig.SuppressStaminaBar = true;
+                    CleanupStageObjects();
+                    yield return StopAllAndSettle(1.0f);
+                }
+            }
+            finally
+            {
+                CinemaCameraRig.Release();
+                RestoreCameraMotionBlurAndDof(postFxSnap);
+                CleanupStageObjects();
+                StopAllActiveModes();
+                WriteAnimManifestJson(outDir, results);
+            }
+
+            int passed = 0;
+            for (int i = 0; i < results.Count; i++)
+            {
+                if (results[i].Success)
+                {
+                    passed++;
+                }
+            }
+
+            LogInfo($"=== [AnimStrips] Complete: {passed}/{results.Count} animation strips captured into '{outDir}' ===");
+            yield return new WaitForSecondsRealtime(0.4f);
+            Application.Quit(0);
+        }
+
+        private static IEnumerator RunSafeAnimSequence(
+            AnimStripManifestEntry entry,
+            string outDir,
+            Func<AnimStripManifestEntry, string, IEnumerator> runnerFactory)
+        {
+            IEnumerator inner = null;
+            try
+            {
+                inner = runnerFactory(entry, outDir);
+            }
+            catch (Exception ex)
+            {
+                entry.Error = $"Setup {ex.GetType().Name}: {ex.Message}";
+                LogWarning($"[AnimStrips] Sequence {entry.Index:D2} ({entry.Slug}) setup error: {ex}");
+                yield break;
+            }
+
+            while (inner != null)
+            {
+                object current = null;
+                bool hasNext = false;
+                try
+                {
+                    AudioListener.volume = 0f;
+                    hasNext = inner.MoveNext();
+                    if (hasNext)
+                    {
+                        current = inner.Current;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    entry.Error = $"{ex.GetType().Name}: {ex.Message}";
+                    LogWarning($"[AnimStrips] Sequence {entry.Index:D2} ({entry.Slug}) runtime error: {ex}");
+                    yield break;
+                }
+
+                if (!hasNext)
+                {
+                    yield break;
+                }
+
+                yield return current;
+            }
+        }
+
+        private static IEnumerator CaptureAnimFrameCoroutine(
+            string outDir,
+            string fileName,
+            AnimStripManifestEntry entry)
+        {
+            AudioListener.volume = 0f;
+            Cursor.visible = false;
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SuppressPostFxBlur = true;
+            CinemaCameraRig.SuppressStaminaBar = true;
+
+            string outPath = Path.Combine(outDir, fileName);
+            bool saved = false;
+
+            GameObject crosshairGo = null;
+            bool prevCrosshairActive = false;
+            if (Hud.instance != null && Hud.instance.m_crosshair != null)
+            {
+                crosshairGo = Hud.instance.m_crosshair.gameObject;
+                prevCrosshairActive = crosshairGo.activeSelf;
+                crosshairGo.SetActive(false);
+            }
+
+            try
+            {
+                yield return new WaitForEndOfFrame();
+                AudioListener.volume = 0f;
+                Cursor.visible = false;
+
+                try
+                {
+                    Texture2D screenTex = ScreenCapture.CaptureScreenshotAsTexture();
+                    if (screenTex != null)
+                    {
+                        int maxRgb = SampleMaxRgb(screenTex);
+                        if (maxRgb > 16)
+                        {
+                            byte[] png = ImageConversion.EncodeToPNG(screenTex);
+                            if (png != null && png.Length > 1024)
+                            {
+                                File.WriteAllBytes(outPath, png);
+                                saved = true;
+                                LogInfo($"[AnimStrips] Captured '{fileName}' ({png.Length / 1024} KB, maxRgb={maxRgb}).");
+                            }
+                        }
+
+                        UnityEngine.Object.Destroy(screenTex);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogWarning($"[AnimStrips] ScreenCapture failed for '{fileName}': {ex.Message}");
+                }
+
+                if (!saved)
+                {
+                    try
+                    {
+                        saved = CaptureCameraRenderFallback(outPath, fileName);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogWarning($"[AnimStrips] Camera fallback failed for '{fileName}': {ex.Message}");
+                    }
+                }
+            }
+            finally
+            {
+                if (crosshairGo != null)
+                {
+                    try { crosshairGo.SetActive(prevCrosshairActive); } catch { }
+                }
+            }
+
+            if (saved && entry != null)
+            {
+                entry.CapturedFrames++;
+            }
+        }
+
+        private static IEnumerator SettleAnimCameraFrames(int frameCount = 4)
+        {
+            AudioListener.volume = 0f;
+            Cursor.visible = false;
+            SuppressCameraMotionBlurAndDof();
+            for (int i = 0; i < frameCount; i++)
+            {
+                AudioListener.volume = 0f;
+                yield return null;
+            }
+        }
+
+        private static float NormalizeSignedAngleDeg(float angle)
+        {
+            float a = angle % 360f;
+            if (a > 180f) a -= 360f;
+            if (a < -180f) a += 360f;
+            return a;
+        }
+
+        private static Component FindFirstComponentByTypeName(string fullTypeName, Func<Component, bool> predicate = null)
+        {
+            Type t = FindLoadedType(fullTypeName);
+            if (t == null)
+            {
+                return null;
+            }
+
+            UnityEngine.Object[] found = UnityEngine.Object.FindObjectsByType(t, FindObjectsSortMode.None);
+            Component fallback = null;
+            for (int i = 0; i < found.Length; i++)
+            {
+                if (found[i] is Component comp && comp != null && comp.gameObject != null && comp.gameObject.activeInHierarchy)
+                {
+                    if (fallback == null)
+                    {
+                        fallback = comp;
+                    }
+
+                    if (predicate == null || predicate(comp))
+                    {
+                        return comp;
+                    }
+                }
+            }
+
+            return fallback;
+        }
+
+        private static float ReadFloatMember(object target, string memberName, float fallback = 0f)
+        {
+            if (target == null) return fallback;
+            Type t = target.GetType();
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            PropertyInfo pi = t.GetProperty(memberName, flags);
+            if (pi != null && pi.CanRead)
+            {
+                object v = pi.GetValue(target);
+                if (v is float f) return f;
+                if (v is double d) return (float)d;
+            }
+
+            FieldInfo fi = t.GetField(memberName, flags);
+            if (fi != null)
+            {
+                object v = fi.GetValue(target);
+                if (v is float f) return f;
+                if (v is double d) return (float)d;
+            }
+
+            return fallback;
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 01: ValheimDeathrun — Loki Pedestal Lever Throw
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim01_LokiLeverThrow(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.36f, 0.12f);
+            RunCommand("dr practice loki BifrostRun");
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+            yield return new WaitForSecondsRealtime(3.2f);
+
+            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Component pedestalAnim = FindFirstComponentByTypeName(
+                "ValheimDeathrun.Arena.LokiPedestalVisualAnimator",
+                c =>
+                {
+                    PropertyInfo pCmd = c.GetType().GetProperty("IsCommandPedestal", BindingFlags.Public | BindingFlags.Instance);
+                    return pCmd != null && pCmd.GetValue(c) is bool b && b;
+                });
+
+            if (pedestalAnim == null)
+            {
+                throw new InvalidOperationException("No active LokiPedestalVisualAnimator found on BifrostRun.");
+            }
+
+            Transform pedTf = pedestalAnim.transform;
+            float inwardSign = -1f;
+            if (TryGetRawDeathrunCourseOrigin(out Vector3 courseOrigin))
+            {
+                inwardSign = (courseOrigin.x <= pedTf.position.x) ? -1f : 1f;
+            }
+
+            Vector3 standPos = pedTf.position + new Vector3(inwardSign * 1.18f, 0.08f, -0.35f);
+            Vector3 toPed = pedTf.position - standPos;
+            toPed.y = 0f;
+            Quaternion standRot = toPed.sqrMagnitude > 0.01f
+                ? Quaternion.LookRotation(toPed.normalized, Vector3.up)
+                : Quaternion.identity;
+            PlaceLocalPlayerDirectly(standPos, standRot);
+            AutoWorldBootstrapper.HolsterHandItems(Player.m_localPlayer);
+
+            // Tight close-up framing both the monumental pedestal lever + emerald runes and Loki reaching beside it
+            Vector3 camPos = pedTf.position + new Vector3(inwardSign * 1.45f, 1.95f, -2.55f);
+            Vector3 lookTarget = pedTf.position + new Vector3(inwardSign * 0.25f, 1.32f, 0.0f);
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 44f, 44f, 5.0f);
+            yield return SettleAnimCameraFrames(5);
+
+            // Frame A: Upright (t=0)
+            float angleA = ReadFloatMember(pedestalAnim, "CurrentLeverAngleDeg", 0f);
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Trigger real lever throw on LokiPedestalVisualAnimator (short 0.45s command hold so +0.65s shows unmistakable recovery!)
+            MethodInfo triggerMi = pedestalAnim.GetType().GetMethod("TriggerThrow", BindingFlags.Public | BindingFlags.Instance);
+            if (triggerMi != null)
+            {
+                ParameterInfo[] ps = triggerMi.GetParameters();
+                if (ps.Length == 1)
+                {
+                    triggerMi.Invoke(pedestalAnim, new object[] { 0.45f });
+                }
+                else
+                {
+                    triggerMi.Invoke(pedestalAnim, null);
+                }
+            }
+
+            try { Player.m_localPlayer?.m_zanim?.SetTrigger("interact"); } catch { }
+
+            // Frame B: Peak mid-throw (-68 deg slam + emerald/gold surge)
+            yield return new WaitForSecondsRealtime(0.18f);
+            float angleB = ReadFloatMember(pedestalAnim, "CurrentLeverAngleDeg", 0f);
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C: Recovery (+0.65s total)
+            yield return new WaitForSecondsRealtime(0.47f);
+            float angleC = ReadFloatMember(pedestalAnim, "CurrentLeverAngleDeg", 0f);
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            entry.Diagnostics = $"pedestal={pedTf.name} leverDeg=({angleA:F1} -> {angleB:F1} -> {angleC:F1})";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 02: ValheimDeathrun — Pendulum Guillotine Blade Swing
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim02_PendulumBladeSwing(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.36f, 0.12f);
+            RunCommand("dr practice loki BifrostRun");
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+            yield return new WaitForSecondsRealtime(2.5f);
+
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Component pendulumAnim = FindFirstComponentByTypeName("ValheimDeathrun.Arena.PendulumAxeSwingAnimator");
+            if (pendulumAnim == null)
+            {
+                throw new InvalidOperationException("No active PendulumAxeSwingAnimator found on BifrostRun.");
+            }
+
+            Transform archTf = pendulumAnim.transform;
+            FieldInfo pivotFi = pendulumAnim.GetType().GetField("_swingPivot", BindingFlags.NonPublic | BindingFlags.Instance);
+            Transform swingPivot = pivotFi != null ? pivotFi.GetValue(pendulumAnim) as Transform : null;
+
+            // Place camera cleanly along the viaduct facing straight through the pendulum arch
+            Vector3 archFwd = archTf.forward;
+            archFwd.y = 0f;
+            if (archFwd.sqrMagnitude < 0.001f) archFwd = Vector3.forward;
+            archFwd.Normalize();
+
+            Vector3 camPos = archTf.position - archFwd * 6.4f + Vector3.up * 2.55f;
+            Vector3 lookTarget = archTf.position + Vector3.up * 2.05f;
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 48f, 48f, 5.0f);
+            yield return SettleAnimCameraFrames(4);
+
+            // Synchronize PhaseOffset so t=0 starts at left arc (-25 deg), +0.35s sweeps dead center (0 deg), +0.70s hits right arc (+25 deg)
+            PropertyInfo phaseProp = pendulumAnim.GetType().GetProperty("PhaseOffset", BindingFlags.Public | BindingFlags.Instance);
+            if (phaseProp != null && phaseProp.CanWrite)
+            {
+                float targetStartPhase = -0.7525f;
+                phaseProp.SetValue(pendulumAnim, targetStartPhase - (Time.time * 2.15f));
+                yield return null;
+            }
+
+            float degA = swingPivot != null ? NormalizeSignedAngleDeg(swingPivot.localEulerAngles.z) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            yield return new WaitForSecondsRealtime(0.35f);
+            float degB = swingPivot != null ? NormalizeSignedAngleDeg(swingPivot.localEulerAngles.z) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            yield return new WaitForSecondsRealtime(0.35f);
+            float degC = swingPivot != null ? NormalizeSignedAngleDeg(swingPivot.localEulerAngles.z) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            entry.Diagnostics = $"arch={archTf.name} bladeDeg=({degA:F1} -> {degB:F1} -> {degC:F1})";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 03: ValheimDeathrun — Runic Spleef Glacier Floe Crumble
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim03_SpleefFloeCrumble(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Snow", 0.40f, 0.14f);
+            StartModLeg("Deathrun", "RunicSpleef", "DeepNorthShatterRink", 4);
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Vector3 spleefCenter = TryResolveDeathrunCourseOriginOrPlayer();
+            float seaYaw = ResolveLowestHorizonSpleefYaw(spleefCenter);
+            float seaRad = seaYaw * Mathf.Deg2Rad;
+            Vector3 toCameraDir = new Vector3(Mathf.Sin(seaRad), 0f, Mathf.Cos(seaRad)).normalized;
+
+            // Collect live glacier floe tiles from DeathrunCourseManager.DerbyTileObjects (fallback: children of Deathrun_DerbyGridRoot)
+            List<GameObject> floes = new List<GameObject>(64);
+            Type courseMgrType = FindLoadedType("ValheimDeathrun.Arena.DeathrunCourseManager");
+            if (courseMgrType != null)
+            {
+                FieldInfo tilesFi = courseMgrType.GetField("DerbyTileObjects", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+                if (tilesFi != null && tilesFi.GetValue(null) is IDictionary dict)
+                {
+                    foreach (DictionaryEntry de in dict)
+                    {
+                        if (de.Value is GameObject go && go != null && go.activeInHierarchy)
+                        {
+                            floes.Add(go);
+                        }
+                    }
+                }
+            }
+
+            if (floes.Count == 0)
+            {
+                GameObject gridRoot = GameObject.Find("Deathrun_DerbyGridRoot");
+                if (gridRoot != null)
+                {
+                    for (int i = 0; i < gridRoot.transform.childCount; i++)
+                    {
+                        GameObject child = gridRoot.transform.GetChild(i).gameObject;
+                        if (child != null && child.activeInHierarchy)
+                        {
+                            floes.Add(child);
+                        }
+                    }
+                }
+            }
+
+            if (floes.Count == 0)
+            {
+                throw new InvalidOperationException("No RunicSpleef glacier floe tiles found.");
+            }
+
+            // Pick a prominent front-row floe facing open sea (high projection along toCameraDir, top tier)
+            GameObject targetFloe = floes[0];
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < floes.Count; i++)
+            {
+                GameObject f = floes[i];
+                if (f == null) continue;
+                Vector3 rel = f.transform.position - spleefCenter;
+                float proj = Vector3.Dot(new Vector3(rel.x, 0f, rel.z), toCameraDir);
+                float score = proj + (f.transform.position.y * 0.5f);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    targetFloe = f;
+                }
+            }
+
+            Vector3 floeStartPos = targetFloe.transform.position;
+            // Move local player out of the close-up frame onto an inner floe
+            if (Player.m_localPlayer != null)
+            {
+                PlaceLocalPlayerDirectly(spleefCenter - toCameraDir * 6.0f + Vector3.up * 0.4f, Quaternion.identity);
+            }
+
+            Vector3 camPos = floeStartPos + toCameraDir * 4.8f + Vector3.up * 3.1f;
+            Vector3 lookTarget = floeStartPos + Vector3.down * 0.45f;
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 46f, 46f, 5.0f);
+            yield return SettleAnimCameraFrames(5);
+
+            // Frame A: Intact floe
+            float yA = targetFloe != null ? targetFloe.transform.position.y : floeStartPos.y;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Trigger real RunicSpleef warning + crumble (warningSec=0.45s so +0.30s is molten tremor and +0.75s is 0.30s into tumbling ocean plunge!)
+            Type gadgetsType = FindLoadedType("ValheimDeathrun.Combat.DeathrunMovementAndGadgets");
+            MethodInfo crumbleMi = gadgetsType?.GetMethod(
+                "TriggerSpleefTileWarningAndCrumble",
+                BindingFlags.Public | BindingFlags.Static);
+            if (crumbleMi == null)
+            {
+                throw new InvalidOperationException("DeathrunMovementAndGadgets.TriggerSpleefTileWarningAndCrumble not found.");
+            }
+
+            crumbleMi.Invoke(null, new object[] { targetFloe, 0.45f });
+
+            // Frame B: +0.30s tremor + bright molten crack glow
+            yield return new WaitForSecondsRealtime(0.30f);
+            float yB = targetFloe != null ? targetFloe.transform.position.y : yA;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C: +0.75s total (sinking/tumbling into ocean!)
+            yield return new WaitForSecondsRealtime(0.45f);
+            float yC = targetFloe != null ? targetFloe.transform.position.y : (floeStartPos.y - 3.0f);
+            float tiltC = targetFloe != null ? Quaternion.Angle(Quaternion.identity, targetFloe.transform.rotation) : 45f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            entry.Diagnostics = $"floe={targetFloe?.name ?? "destroyed"} y=({yA:F2} -> {yB:F2} -> {yC:F2}) tiltC={tiltC:F1}deg";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 04: ValheimPropHunt — Prop Morph & 360° Jump-Pirouette Taunt
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim04_PropHuntMorphTaunt(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.46f, 0.10f);
+            RunCommand("ph bots 0");
+            RunCommand("ph hiderbots 0");
+            RunCommand("ph practice hider OpenWorldMeadows");
+            yield return WaitForClearScreenAndSettle(3.6f, 20.0f);
+
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Player local = Player.m_localPlayer;
+            if (local == null)
+            {
+                throw new InvalidOperationException("Player.m_localPlayer is null in PropHunt.");
+            }
+
+            Vector3 phPos = ResolveGroundNear(local.transform.position);
+            Vector3 phFwd = GetLocalPlayerForward();
+            phFwd.y = 0f;
+            if (phFwd.sqrMagnitude < 0.001f) phFwd = Vector3.forward;
+            phFwd.Normalize();
+            Vector3 phRight = Vector3.Cross(Vector3.up, phFwd).normalized;
+
+            DisableAllCampfiresNear(phPos, 16f, keep: null);
+            DisableBouldersNear(phPos, 18f);
+            ClearNearbyVegetation(phPos, 12f);
+            ClearSmallFoliageAndSaplings(phPos, 14f);
+            ClearClutterSystemSafe();
+
+            // Pick a non-cylindrical prop first (piece_chest_wood) so the 360-deg pirouette spin + stretch-squash reads dramatically!
+            string propPrefab = "piece_chest_wood";
+            if (ZNetScene.instance != null)
+            {
+                if (ZNetScene.instance.GetPrefab("piece_chest_wood") != null) propPrefab = "piece_chest_wood";
+                else if (ZNetScene.instance.GetPrefab("piece_chest_barrel") != null) propPrefab = "piece_chest_barrel";
+                else if (ZNetScene.instance.GetPrefab("piece_beehive") != null) propPrefab = "piece_beehive";
+            }
+
+            TryPropHuntMorphIntoProp(propPrefab, forceExactPrefab: true);
+            yield return new WaitForSecondsRealtime(0.45f);
+
+            Vector3 camPos = phPos - phFwd * 3.15f + phRight * 1.45f + Vector3.up * 1.65f;
+            Vector3 lookTarget = phPos + Vector3.up * 0.62f;
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 44f, 44f, 5.0f);
+
+            bool prevClutter = ClutterSystem.instance != null && ClutterSystem.instance.enabled;
+            try
+            {
+                ClearClutterSystemSafe();
+                if (ClutterSystem.instance != null) ClutterSystem.instance.enabled = false;
+                yield return SettleAnimCameraFrames(5);
+
+                // Frame A: Grounded disguised prop pre-taunt
+                yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+                // Trigger real [T] 360-deg jump-pirouette squash-stretch taunt on DisguiseVisualController
+                Type dvcType = FindLoadedType("ValheimPropHunt.Disguise.DisguiseVisualController");
+                MethodInfo tauntMi = dvcType?.GetMethod("TriggerLocalTauntBounce", BindingFlags.Public | BindingFlags.Static);
+                if (tauntMi == null)
+                {
+                    throw new InvalidOperationException("DisguiseVisualController.TriggerLocalTauntBounce not found.");
+                }
+
+                tauntMi.Invoke(null, new object[] { local });
+                TryPropHuntSmokePuff(phPos);
+
+                // Frame B: +0.24s airborne peak pirouette + vertical stretch
+                yield return new WaitForSecondsRealtime(0.24f);
+                yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+                // Frame C: +0.60s total landing squash/settle
+                yield return new WaitForSecondsRealtime(0.36f);
+                yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+            }
+            finally
+            {
+                if (ClutterSystem.instance != null) ClutterSystem.instance.enabled = prevClutter;
+            }
+
+            entry.Diagnostics = $"prop={propPrefab} tauntBounce=TriggerLocalTauntBounce(0.65s)";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 05: ValheimPropHunt — Guess Who Great Hall Villager Motion
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim05_GuessWhoVillagerMotion(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.44f, 0.10f);
+            StartModLeg("PropHunt", "GuessWho", "VikingGreatHall", 6);
+            yield return WaitForClearScreenAndSettle(4.8f, 22.0f);
+
+            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Vector3 hallOrigin = Vector3.zero;
+            float hallFloorY = 0f;
+            float deadline = Time.realtimeSinceStartup + 5.0f;
+            bool inHall = false;
+            while (!inHall && Time.realtimeSinceStartup < deadline)
+            {
+                inHall = TryPositionPlayerInGreatHallGrandNave(out hallOrigin, out hallFloorY);
+                if (!inHall)
+                {
+                    yield return new WaitForSecondsRealtime(0.30f);
+                }
+            }
+
+            HidePropHuntPortalsNear(inHall ? hallOrigin : GetLocalPlayerCenter(), 50f);
+
+            // Inspect live GuessWhoNpcController.ClientNpcs + CachedClientBenches to frame 3-4 villagers right by benches
+            List<Transform> npcRoots = new List<Transform>(24);
+            List<Vector3> benches = new List<Vector3>(16);
+            Type gwType = FindLoadedType("ValheimPropHunt.Match.GuessWhoNpcController");
+            if (gwType != null)
+            {
+                FieldInfo npcsFi = gwType.GetField("ClientNpcs", BindingFlags.NonPublic | BindingFlags.Static);
+                if (npcsFi != null && npcsFi.GetValue(null) is IDictionary dict)
+                {
+                    foreach (DictionaryEntry de in dict)
+                    {
+                        object vis = de.Value;
+                        if (vis == null) continue;
+                        FieldInfo rootFi = vis.GetType().GetField("Root", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        if (rootFi != null && rootFi.GetValue(vis) is GameObject go && go != null && go.activeInHierarchy)
+                        {
+                            npcRoots.Add(go.transform);
+                        }
+                    }
+                }
+
+                FieldInfo benchFi = gwType.GetField("CachedClientBenches", BindingFlags.NonPublic | BindingFlags.Static);
+                if (benchFi != null && benchFi.GetValue(null) is IList benchList)
+                {
+                    for (int i = 0; i < benchList.Count; i++)
+                    {
+                        if (benchList[i] is Vector3 bp)
+                        {
+                            benches.Add(bp);
+                        }
+                    }
+                }
+            }
+
+            Vector3 focusPoint = inHall
+                ? new Vector3(hallOrigin.x + 1.5f, hallFloorY + 1.25f, hallOrigin.z)
+                : GetLocalPlayerCenter() + Vector3.up * 1.2f;
+
+            // Choose the bench (or NPC centroid) with the richest cluster of 3-4 nearby crowd villagers
+            if (benches.Count > 0 && npcRoots.Count > 0)
+            {
+                int bestCount = -1;
+                Vector3 bestBench = benches[0];
+                for (int b = 0; b < benches.Count; b++)
+                {
+                    int near = 0;
+                    for (int n = 0; n < npcRoots.Count; n++)
+                    {
+                        if ((npcRoots[n].position - benches[b]).sqrMagnitude <= 36f)
+                        {
+                            near++;
+                        }
+                    }
+
+                    if (near > bestCount)
+                    {
+                        bestCount = near;
+                        bestBench = benches[b];
+                    }
+                }
+
+                focusPoint = new Vector3(bestBench.x, hallFloorY + 1.15f, bestBench.z);
+            }
+            else if (npcRoots.Count > 0)
+            {
+                Vector3 avg = Vector3.zero;
+                int count = Mathf.Min(npcRoots.Count, 6);
+                for (int i = 0; i < count; i++)
+                {
+                    avg += npcRoots[i].position;
+                }
+
+                focusPoint = (avg / count) + Vector3.up * 1.15f;
+            }
+
+            Vector3 camDir = inHall ? (hallOrigin - focusPoint) : -GetLocalPlayerForward();
+            camDir.y = 0f;
+            if (camDir.sqrMagnitude < 0.05f) camDir = new Vector3(-1f, 0f, 0.25f);
+            camDir.Normalize();
+
+            Vector3 camPos = focusPoint + camDir * 5.6f + Vector3.up * 1.45f;
+            // Tuck local hero behind camera so the crowd villagers are unobstructed
+            if (Player.m_localPlayer != null)
+            {
+                PlaceLocalPlayerDirectly(camPos + camDir * 2.5f + Vector3.down * 2.4f, Quaternion.identity);
+            }
+
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => focusPoint, 54f, 54f, 5.0f);
+            yield return SettleAnimCameraFrames(4);
+
+            Vector3[] posA = new Vector3[npcRoots.Count];
+            for (int i = 0; i < npcRoots.Count; i++)
+            {
+                posA[i] = npcRoots[i] != null ? npcRoots[i].position : Vector3.zero;
+            }
+
+            // Frame A (t=0)
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Frame B (+0.35s)
+            yield return new WaitForSecondsRealtime(0.35f);
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C (+0.75s total)
+            yield return new WaitForSecondsRealtime(0.40f);
+            float maxMove = 0f;
+            int movedCount = 0;
+            for (int i = 0; i < npcRoots.Count; i++)
+            {
+                if (npcRoots[i] == null) continue;
+                float d = Vector3.Distance(posA[i], npcRoots[i].position);
+                if (d > 0.10f) movedCount++;
+                if (d > maxMove) maxMove = d;
+            }
+
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+            entry.Diagnostics = $"npcs={npcRoots.Count} benches={benches.Count} moved={movedCount} maxDelta={maxMove:F2}m";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 06: ValheimTTT — Detective Astrolabe Rotor & Crime-Scene Raven
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim06_TttAstrolabeRaven(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.56f, 0.10f);
+            RunCommand("ttt_config set PrepSeconds 2");
+            StartModLeg("TTT", "ClassicTtt", "FjordKeep", 6);
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+            TryForceTttActivePhase();
+            yield return new WaitForSecondsRealtime(0.35f);
+
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Component astroAnim = FindFirstComponentByTypeName("ValheimTTT.Arena.TttAstrolabeAnimator");
+            if (astroAnim == null)
+            {
+                throw new InvalidOperationException("No active TttAstrolabeAnimator found on FjordKeep.");
+            }
+
+            Transform astroTf = astroAnim.transform;
+            Vector3 astroPos = astroTf.position;
+            float floorY = astroPos.y - 0.95f;
+            if (Physics.Raycast(astroPos + new Vector3(1.8f, 2.5f, 1.0f), Vector3.down, out RaycastHit hit, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                floorY = hit.point.y;
+            }
+
+            Vector3 astroFloor = new Vector3(astroPos.x, floorY, astroPos.z);
+
+            // Spawn authentic crime-scene raven orbit right beside/above the astrolabe!
+            Type twistsType = FindLoadedType("ValheimTTT.Combat.TttValheimTwistsRuntime");
+            MethodInfo spawnCrimeMi = twistsType?.GetMethod("SpawnCorpseCrimeSceneDressing", BindingFlags.Public | BindingFlags.Static);
+            if (spawnCrimeMi != null)
+            {
+                spawnCrimeMi.Invoke(null, new object[] { astroFloor + new Vector3(0.45f, 0.02f, 0.35f) });
+            }
+
+            yield return new WaitForSecondsRealtime(0.20f);
+
+            // Frame close-up capturing BOTH the brass celestial rotor AND the circling crime-scene raven above!
+            Vector3 camPos = astroFloor + new Vector3(3.15f, 2.15f, -2.55f);
+            Vector3 lookTarget = astroFloor + Vector3.up * 1.45f;
+            if (Player.m_localPlayer != null)
+            {
+                PlaceLocalPlayerDirectly(camPos + new Vector3(2.8f, -1.6f, -2.2f), Quaternion.identity);
+            }
+
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 48f, 48f, 5.0f);
+            yield return SettleAnimCameraFrames(4);
+
+            // Locate circling raven transform for diagnostics
+            Transform ravenTf = null;
+            GameObject ravenGo = GameObject.Find("TTT_CrimeScene_CirclingRaven");
+            if (ravenGo != null)
+            {
+                ravenTf = ravenGo.transform;
+            }
+
+            // Trigger celestial spin surge (140 deg/s + cyan emission flare) right before Frame A -> B -> C!
+            MethodInfo pulseMi = astroAnim.GetType().GetMethod("TriggerPulse", BindingFlags.Public | BindingFlags.Instance);
+            pulseMi?.Invoke(astroAnim, null);
+
+            float yawA = ReadFloatMember(astroAnim, "_yawDegrees", 0f);
+            Vector3 ravenA = ravenTf != null ? ravenTf.position : Vector3.zero;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            yield return new WaitForSecondsRealtime(0.25f);
+            float yawB = ReadFloatMember(astroAnim, "_yawDegrees", 0f);
+            Vector3 ravenB = ravenTf != null ? ravenTf.position : Vector3.zero;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            yield return new WaitForSecondsRealtime(0.30f);
+            float yawC = ReadFloatMember(astroAnim, "_yawDegrees", 0f);
+            Vector3 ravenC = ravenTf != null ? ravenTf.position : Vector3.zero;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            float ravenDeltaAB = ravenTf != null ? Vector3.Distance(ravenA, ravenB) : 0f;
+            float ravenDeltaBC = ravenTf != null ? Vector3.Distance(ravenB, ravenC) : 0f;
+            float ravenDeltaAC = ravenTf != null ? Vector3.Distance(ravenA, ravenC) : 0f;
+            entry.Diagnostics = $"rotorYaw=({yawA:F1} -> {yawB:F1} -> {yawC:F1}) ravenFound={ravenTf != null} ravenArc=({ravenDeltaAB:F2}m,{ravenDeltaBC:F2}m,tot={ravenDeltaAC:F2}m)";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 07: ValheimTTT — Bot Inspecting Fallen Corpse (Kneel + Weapon Swap)
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim07_TttBotCorpseKneel(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.52f, 0.10f);
+            RunCommand("ttt_config set PrepSeconds 2");
+            StartModLeg("TTT", "ClassicTtt", "FjordKeep", 6);
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+            TryForceTttActivePhase();
+            yield return new WaitForSecondsRealtime(0.45f);
+
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            // Pick a clean open flagstone spot near FjordKeep courtyard center
+            Vector3 spot = GetLocalPlayerCenter();
+            Component astroAnim = FindFirstComponentByTypeName("ValheimTTT.Arena.TttAstrolabeAnimator");
+            if (astroAnim != null)
+            {
+                spot = astroAnim.transform.position + new Vector3(3.2f, 0f, 0.6f);
+            }
+
+            if (Physics.Raycast(spot + Vector3.up * 3.0f, Vector3.down, out RaycastHit floorHit, 8.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                spot = floorHit.point + Vector3.up * 0.04f;
+            }
+
+            // Spawn a genuine TTT fallen corpse via TttCorpsePrefab.SpawnCorpseForMetadata
+            bool corpseSpawned = false;
+            Type metaType = FindLoadedType("ValheimTTT.Core.CorpseMetadata");
+            Type corpsePrefabType = FindLoadedType("ValheimTTT.Death.TttCorpsePrefab");
+            if (metaType != null && corpsePrefabType != null)
+            {
+                object meta = Activator.CreateInstance(metaType);
+                metaType.GetProperty("CorpseUid")?.SetValue(meta, 9001);
+                metaType.GetProperty("VictimName")?.SetValue(meta, "Bjorn");
+                metaType.GetProperty("WeaponName")?.SetValue(meta, "AxeIron");
+                metaType.GetProperty("PosX")?.SetValue(meta, spot.x);
+                metaType.GetProperty("PosY")?.SetValue(meta, spot.y);
+                metaType.GetProperty("PosZ")?.SetValue(meta, spot.z);
+
+                MethodInfo spawnMi = corpsePrefabType.GetMethod("SpawnCorpseForMetadata", BindingFlags.Public | BindingFlags.Static);
+                if (spawnMi != null)
+                {
+                    GameObject corpseGo = spawnMi.Invoke(null, new object[] { meta, 0L, 1 }) as GameObject;
+                    if (corpseGo != null)
+                    {
+                        corpseSpawned = true;
+                        SpawnedStageObjects.Add(corpseGo);
+                    }
+                }
+            }
+
+            Type twistsType = FindLoadedType("ValheimTTT.Combat.TttValheimTwistsRuntime");
+            twistsType?.GetMethod("SpawnCorpseCrimeSceneDressing", BindingFlags.Public | BindingFlags.Static)
+                ?.Invoke(null, new object[] { spot });
+
+            // Find an active TttBotAvatar to animate (MUST stay enabled so its Animator executes emote_kneel!)
+            Component botAvatar = FindFirstComponentByTypeName("ValheimTTT.Server.TttBotAvatar");
+            if (botAvatar == null)
+            {
+                throw new InvalidOperationException("No active TttBotAvatar found on FjordKeep.");
+            }
+
+            // Move local player behind camera so bot + fallen corpse fill frame cleanly
+            Vector3 approachPos = spot + new Vector3(-1.55f, 0f, -0.35f);
+            Vector3 kneelPos = spot + new Vector3(-0.92f, 0f, -0.22f);
+            Vector3 toCorpse = spot - kneelPos;
+            toCorpse.y = 0f;
+            float botYaw = toCorpse.sqrMagnitude > 0.001f ? Mathf.Atan2(toCorpse.x, toCorpse.z) * Mathf.Rad2Deg : 90f;
+
+            Vector3 midFocus = Vector3.Lerp(kneelPos, spot, 0.45f) + Vector3.up * 0.72f;
+            Vector3 camPos = midFocus + new Vector3(0.45f, 1.35f, -3.35f);
+            if (Player.m_localPlayer != null)
+            {
+                PlaceLocalPlayerDirectly(camPos + new Vector3(0f, -1.2f, -3.5f), Quaternion.identity);
+            }
+
+            MethodInfo syncMi = botAvatar.GetType().GetMethod("SyncTransform", BindingFlags.Public | BindingFlags.Instance);
+            void DriveBot(Vector3 pos, bool moving, byte emoteCode, string weaponPrefab)
+            {
+                botAvatar.transform.position = pos;
+                botAvatar.transform.rotation = Quaternion.Euler(0f, botYaw, 0f);
+                if (syncMi != null)
+                {
+                    ParameterInfo[] ps = syncMi.GetParameters();
+                    if (ps.Length >= 11)
+                    {
+                        syncMi.Invoke(botAvatar, new object[] { pos.x, pos.y, pos.z, botYaw, moving, false, (byte)0, (byte)0, false, emoteCode, weaponPrefab });
+                    }
+                    else if (ps.Length == 10)
+                    {
+                        syncMi.Invoke(botAvatar, new object[] { pos.x, pos.y, pos.z, botYaw, moving, false, (byte)0, (byte)0, false, emoteCode });
+                    }
+                }
+            }
+
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => midFocus, 44f, 44f, 5.0f);
+
+            // Frame A: Bot approaching fallen corpse with AxeIron
+            DriveBot(approachPos, moving: true, emoteCode: 0, weaponPrefab: "AxeIron");
+            yield return SettleAnimCameraFrames(4);
+            DriveBot(approachPos, moving: true, emoteCode: 0, weaponPrefab: "AxeIron");
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Frame B (+0.35s): Kneeling inspection (EmoteKneel = 10 -> "emote_kneel")
+            DriveBot(kneelPos, moving: false, emoteCode: 10, weaponPrefab: "AxeIron");
+            float kneelEnd = Time.realtimeSinceStartup + 0.35f;
+            while (Time.realtimeSinceStartup < kneelEnd)
+            {
+                botAvatar.transform.position = kneelPos;
+                botAvatar.transform.rotation = Quaternion.Euler(0f, botYaw, 0f);
+                yield return null;
+            }
+
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C (+0.85s total): Weapon swap to CrossbowArbalest & ready hold
+            DriveBot(kneelPos, moving: false, emoteCode: 0, weaponPrefab: "CrossbowArbalest");
+            float readyEnd = Time.realtimeSinceStartup + 0.50f;
+            while (Time.realtimeSinceStartup < readyEnd)
+            {
+                botAvatar.transform.position = kneelPos;
+                botAvatar.transform.rotation = Quaternion.Euler(0f, botYaw, 0f);
+                yield return null;
+            }
+
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+            entry.Diagnostics = $"corpseSpawned={corpseSpawned} bot={botAvatar.name} emote=EmoteKneel(10)->CrossbowArbalest";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 08: ValheimFlood — Deck Ballista Aim, Fire & Recoil
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim08_FloodBallistaRecoil(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.44f, 0.14f);
+            StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+
+            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+            HideTutorialRavens();
+
+            TryGrantLocalFloodGold(1500);
+            yield return new WaitForSecondsRealtime(0.35f);
+            TryInvokeFloodShipwrightRequest("shipwright_hull:longship");
+            yield return new WaitForSecondsRealtime(1.1f);
+            TryInvokeFloodShipwrightRequest("shipwright_mount:turret");
+            yield return new WaitForSecondsRealtime(0.75f);
+            RunCommand("flood skip");
+            yield return new WaitForSecondsRealtime(7.5f);
+
+            SetMood("Clear", 0.44f, 0.14f);
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+            TrySeatLocalPlayerOnNearestShip(isLongship: true);
+            HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
+            ClearStrayShipSplashesNear(GetLocalShipOrPlayerCenter(), 45f);
+
+            Component ballistaAnim = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodDeckBallistaAnimator");
+            if (ballistaAnim == null)
+            {
+                throw new InvalidOperationException("No active FloodDeckBallistaAnimator found on Longship.");
+            }
+
+            Transform balTf = ballistaAnim.transform;
+            FieldInfo carriageFi = ballistaAnim.GetType().GetField("_carriage", BindingFlags.NonPublic | BindingFlags.Instance);
+            Transform carriageTf = carriageFi != null ? carriageFi.GetValue(ballistaAnim) as Transform : null;
+
+            // Keep camera wave-locked onto the ballista foredeck mount via SetFollowShot (zero sway!)
+            Vector3 balRight = balTf.right;
+            Vector3 balFwd = balTf.forward;
+            Vector3 camOffset = (-balFwd * 2.85f) + (balRight * 2.35f) + (Vector3.up * 1.45f);
+
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetFollowShot(
+                () => balTf != null ? balTf.position : GetLocalShipOrPlayerCenter(),
+                camOffset,
+                camOffset,
+                6.0f,
+                fov: 44f,
+                lookHeightOffset: 0.42f,
+                swayAmplitude: 0f);
+            yield return SettleAnimCameraFrames(5);
+
+            // Frame A: Ballista ready
+            float zA = carriageTf != null ? carriageTf.localPosition.z : 0f;
+            float yawA = carriageTf != null ? NormalizeSignedAngleDeg(carriageTf.localEulerAngles.y) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Trigger real fire + -0.18m recoil kickback + visible oak-and-iron harpoon bolt tracer aimed 28 deg off bow!
+            Vector3 aimDir = Quaternion.Euler(0f, 28f, 0f) * balTf.forward;
+            Vector3 targetWorldPos = balTf.position + aimDir.normalized * 44f + Vector3.up * 0.6f;
+            MethodInfo fireMi = ballistaAnim.GetType().GetMethod("TriggerFireRecoil", BindingFlags.Public | BindingFlags.Instance);
+            if (fireMi == null)
+            {
+                throw new InvalidOperationException("FloodDeckBallistaAnimator.TriggerFireRecoil not found.");
+            }
+
+            fireMi.Invoke(ballistaAnim, new object[] { targetWorldPos, 3.2f });
+
+            // Frame B (+0.15s): Mid-recoil kickback + harpoon bolt tracer in flight
+            yield return new WaitForSecondsRealtime(0.15f);
+            float zB = carriageTf != null ? carriageTf.localPosition.z : 0f;
+            float yawB = carriageTf != null ? NormalizeSignedAngleDeg(carriageTf.localEulerAngles.y) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C (+0.55s total): Recoil settled + yaw tracking recovery
+            yield return new WaitForSecondsRealtime(0.40f);
+            float zC = carriageTf != null ? carriageTf.localPosition.z : 0f;
+            float yawC = carriageTf != null ? NormalizeSignedAngleDeg(carriageTf.localEulerAngles.y) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            entry.Diagnostics = $"carriageZ=({zA:F3} -> {zB:F3} -> {zC:F3}) yaw=({yawA:F1} -> {yawB:F1} -> {yawC:F1})";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 09: ValheimFlood — Barge Sail, Steering Oar & Hammer Repair
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim09_FloodSailRudderRepair(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.44f, 0.24f);
+            StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+
+            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+            HideTutorialRavens();
+
+            TryInvokeFloodShipwrightRequest("corewood_barge");
+            yield return new WaitForSecondsRealtime(1.0f);
+            RunCommand("flood skip");
+            yield return new WaitForSecondsRealtime(7.5f);
+
+            SetMood("Clear", 0.44f, 0.24f);
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+            TrySeatLocalPlayerOnNearestShip(isLongship: false);
+            HideAmbientSerpents(GetLocalShipOrPlayerCenter(), 240f);
+
+            Component rudderComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodBargeRudderBehaviour");
+            Component sailComp = FindFirstComponentByTypeName("ValheimFlood.Combat.FloodSailWindAnimator");
+            Ship ship = rudderComp != null ? rudderComp.GetComponentInParent<Ship>() : null;
+            if (ship == null && Player.m_localPlayer != null)
+            {
+                ship = Player.m_localPlayer.GetStandingOnShip();
+            }
+
+            if (ship == null)
+            {
+                Ship[] ships = UnityEngine.Object.FindObjectsByType<Ship>(FindObjectsSortMode.None);
+                if (ships.Length > 0) ship = ships[0];
+            }
+
+            if (ship == null)
+            {
+                throw new InvalidOperationException("No Flood barge Ship found.");
+            }
+
+            // Unfurl sail (Half speed) & sweep steering oar port (-0.90) before Frame A
+            ship.m_speed = Ship.Speed.Half;
+            ship.m_rudderValue = -0.90f;
+
+            // Stand local Viking right on the aft deck beside the steering oar & under the square sail
+            Player local = Player.m_localPlayer;
+            if (local != null)
+            {
+                Vector3 sternDeck = ship.transform.TransformPoint(new Vector3(0.45f, 0.72f, -1.65f));
+                PlaceLocalPlayerDirectly(sternDeck, ship.transform.rotation * Quaternion.Euler(0f, 180f, 0f));
+            }
+
+            Transform anchorTf = rudderComp != null ? rudderComp.transform : ship.transform;
+            Vector3 shipBack = -ship.transform.forward;
+            Vector3 shipRight = ship.transform.right;
+            Vector3 camOffset = (shipBack * 4.9f) + (shipRight * 3.1f) + (Vector3.up * 2.55f);
+
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetFollowShot(
+                () => anchorTf != null ? anchorTf.position : ship.transform.position,
+                camOffset,
+                camOffset,
+                6.0f,
+                fov: 50f,
+                lookHeightOffset: 1.35f,
+                swayAmplitude: 0f);
+            yield return new WaitForSecondsRealtime(0.35f);
+            yield return SettleAnimCameraFrames(4);
+
+            // Frame A: Port steering oar, unfurled billowing square sail, standing Viking
+            float oarA = rudderComp != null ? NormalizeSignedAngleDeg(rudderComp.transform.localEulerAngles.y) : 0f;
+            float sailZA = sailComp != null ? sailComp.transform.localScale.z : 1f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Sweep steering oar hard starboard (+0.95) & trigger [P] kneeling hammer deck plank repair + repair spark VFX!
+            ship.m_rudderValue = 0.95f;
+            Type floodFsmType = FindLoadedType("ValheimFlood.Match.FloodStateMachine");
+            Type floodVfxType = FindLoadedType("ValheimFlood.Audio.FloodSpatialAudioVfx");
+            MethodInfo repairTickMi = floodVfxType?.GetMethod("PlayPlankRepairTick", BindingFlags.Public | BindingFlags.Static);
+
+            if (local != null)
+            {
+                floodFsmType?.GetMethod("TryTemporarilyEquipHammerForRepair", BindingFlags.NonPublic | BindingFlags.Static)
+                    ?.Invoke(null, new object[] { local });
+                local.SetCrouch(true);
+                try { local.m_zanim?.SetTrigger("swing_hammer"); } catch { }
+                repairTickMi?.Invoke(null, new object[] { local.transform.position, false });
+            }
+
+            // Frame B (+0.30s): Oar sweeping starboard + sail billowing + Viking kneeling hammer swing & sparks
+            yield return new WaitForSecondsRealtime(0.30f);
+            float oarB = rudderComp != null ? NormalizeSignedAngleDeg(rudderComp.transform.localEulerAngles.y) : 0f;
+            float sailZB = sailComp != null ? sailComp.transform.localScale.z : 1f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C (+0.70s total): Full starboard oar + follow-through repair completion burst
+            yield return new WaitForSecondsRealtime(0.30f);
+            if (local != null)
+            {
+                try { local.m_zanim?.SetTrigger("swing_hammer"); } catch { }
+                repairTickMi?.Invoke(null, new object[] { local.transform.position, true });
+            }
+
+            yield return new WaitForSecondsRealtime(0.10f);
+            float oarC = rudderComp != null ? NormalizeSignedAngleDeg(rudderComp.transform.localEulerAngles.y) : 0f;
+            float sailZC = sailComp != null ? sailComp.transform.localScale.z : 1f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            if (local != null)
+            {
+                try { local.SetCrouch(false); } catch { }
+            }
+
+            entry.Diagnostics = $"oarDeg=({oarA:F1} -> {oarB:F1} -> {oarC:F1}) sailBillowZ=({sailZA:F3} -> {sailZB:F3} -> {sailZC:F3})";
+        }
+
+        // -------------------------------------------------------------------------
+        // Sequence 10: ValheimFlood — Ship Capsize & Plunge (1.6s Sinking Sequence)
+        // -------------------------------------------------------------------------
+        private static IEnumerator CaptureAnim10_FloodShipCapsizeSink(AnimStripManifestEntry entry, string outDir)
+        {
+            SetMood("Clear", 0.44f, 0.16f);
+            StartModLeg("Flood", "ClassicFlood", "MeadhallBasin", 3, "HighTide");
+            yield return WaitForClearScreenAndSettle(3.8f, 22.0f);
+
+            AutoWorldBootstrapper.EquipHeroVikingGear(Player.m_localPlayer);
+            EnsureHeroFedAndHealthy(Player.m_localPlayer);
+            HideTutorialRavens();
+
+            TryInvokeFloodShipwrightRequest("corewood_barge");
+            yield return new WaitForSecondsRealtime(1.0f);
+            RunCommand("flood skip");
+            yield return new WaitForSecondsRealtime(7.5f);
+
+            SetMood("Clear", 0.44f, 0.16f);
+            HideTutorialRavens();
+            FlushMessageHudToasts();
+
+            Vector3 shipCenter = GetLocalShipOrPlayerCenter();
+            HideAmbientSerpents(shipCenter, 240f);
+            ClearStrayShipSplashesNear(shipCenter, 45f);
+
+            Ship targetShip = null;
+            if (Player.m_localPlayer != null)
+            {
+                targetShip = Player.m_localPlayer.GetStandingOnShip();
+            }
+
+            if (targetShip == null)
+            {
+                Ship[] ships = UnityEngine.Object.FindObjectsByType<Ship>(FindObjectsSortMode.None);
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < ships.Length; i++)
+                {
+                    if (ships[i] == null) continue;
+                    float d = Vector3.Distance(ships[i].transform.position, shipCenter);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        targetShip = ships[i];
+                    }
+                }
+            }
+
+            if (targetShip == null)
+            {
+                throw new InvalidOperationException("No active Flood Ship found for capsize sequence.");
+            }
+
+            Vector3 bargePos = targetShip.transform.position;
+            Quaternion bargeRot = targetShip.transform.rotation;
+            float bargeYaw = bargeRot.eulerAngles.y;
+
+            // Static water-level elevated 3/4 view so heel & plunge read dramatically against the fixed fjord horizon!
+            float camRad = (bargeYaw + 50f) * Mathf.Deg2Rad;
+            Vector3 camPos = bargePos + new Vector3(Mathf.Sin(camRad) * 11.5f, 4.2f, Mathf.Cos(camRad) * 11.5f);
+            Vector3 lookTarget = bargePos + Vector3.up * 0.85f;
+
+            // Move local hero cleanly behind the static camera (god mode prevents any water harm)
+            if (Player.m_localPlayer != null)
+            {
+                PlaceLocalPlayerDirectly(camPos + (camPos - bargePos).normalized * 4.5f, Quaternion.identity);
+            }
+
+            CinemaCameraRig.SuppressAllHuds = true;
+            CinemaCameraRig.SetStaticLookShot(camPos, () => lookTarget, 48f, 48f, 5.0f);
+            yield return SettleAnimCameraFrames(5);
+
+            // Frame A (t=0): Barge afloat upright
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[0], entry);
+
+            // Hide original upright barge visuals and trigger real 1.6s FloodSpatialAudioVfx.PlayShipCapsizeSinkAnimation!
+            bargePos = targetShip.transform.position;
+            bargeRot = targetShip.transform.rotation;
+            targetShip.gameObject.SetActive(false);
+
+            Type floodVfxType = FindLoadedType("ValheimFlood.Audio.FloodSpatialAudioVfx");
+            Type shipClassEnum = FindLoadedType("ValheimFlood.Core.FloodShipClass");
+            MethodInfo capsizeMi = floodVfxType?.GetMethod("PlayShipCapsizeSinkAnimation", BindingFlags.Public | BindingFlags.Static);
+            if (capsizeMi == null || shipClassEnum == null)
+            {
+                throw new InvalidOperationException("FloodSpatialAudioVfx.PlayShipCapsizeSinkAnimation not found.");
+            }
+
+            object raftEnum = Enum.Parse(shipClassEnum, "Raft");
+            capsizeMi.Invoke(null, new object[] { _host, raftEnum, bargePos, bargeRot, true });
+
+            // Frame B (+0.55s): Heeled/listing with splash spray
+            yield return new WaitForSecondsRealtime(0.55f);
+            GameObject sinkObj = GameObject.Find("ValheimFlood_ShipCapsizeSink");
+            float yB = sinkObj != null ? sinkObj.transform.position.y : bargePos.y;
+            float rollB = sinkObj != null ? NormalizeSignedAngleDeg(sinkObj.transform.eulerAngles.z) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[1], entry);
+
+            // Frame C (+1.25s total): Deeply heeled & plunging under the waves!
+            yield return new WaitForSecondsRealtime(0.70f);
+            float yC = sinkObj != null ? sinkObj.transform.position.y : (bargePos.y - 2.0f);
+            float rollC = sinkObj != null ? NormalizeSignedAngleDeg(sinkObj.transform.eulerAngles.z) : 0f;
+            float pitchC = sinkObj != null ? NormalizeSignedAngleDeg(sinkObj.transform.eulerAngles.x) : 0f;
+            yield return CaptureAnimFrameCoroutine(outDir, entry.Files[2], entry);
+
+            entry.Diagnostics = $"sinkY=({bargePos.y:F2} -> {yB:F2} -> {yC:F2}) roll=({rollB:F1} -> {rollC:F1}) pitchC={pitchC:F1}";
+        }
+
+        private static void WriteAnimManifestJson(string outDir, List<AnimStripManifestEntry> entries)
+        {
+            try
+            {
+                Directory.CreateDirectory(outDir);
+                string manifestPath = Path.Combine(outDir, "anim_manifest.json");
+                var sb = new StringBuilder(4096);
+                sb.AppendLine("{");
+                sb.AppendLine($"  \"generatedUtc\": \"{DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)}\",");
+                sb.AppendLine($"  \"animOnly\": \"{JsonEscape(AutoWorldBootstrapper.AnimOnlyRaw)}\",");
+                sb.AppendLine($"  \"outputDir\": \"{JsonEscape(outDir)}\",");
+                sb.AppendLine("  \"sequences\": [");
+
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    AnimStripManifestEntry e = entries[i];
+                    string comma = (i + 1 < entries.Count) ? "," : string.Empty;
+                    sb.AppendLine("    {");
+                    sb.AppendLine($"      \"index\": {e.Index},");
+                    sb.AppendLine($"      \"slug\": \"{JsonEscape(e.Slug)}\",");
+                    sb.AppendLine($"      \"title\": \"{JsonEscape(e.Title)}\",");
+                    sb.AppendLine($"      \"mod\": \"{JsonEscape(e.ModName)}\",");
+                    sb.AppendLine($"      \"frameLabels\": [\"{JsonEscape(e.FrameLabels[0])}\", \"{JsonEscape(e.FrameLabels[1])}\", \"{JsonEscape(e.FrameLabels[2])}\"],");
+                    sb.AppendLine($"      \"frameTimestampsSec\": [{FormatJsonFloat(e.FrameTimestampsSec[0])}, {FormatJsonFloat(e.FrameTimestampsSec[1])}, {FormatJsonFloat(e.FrameTimestampsSec[2])}],");
+                    sb.AppendLine($"      \"files\": [\"{JsonEscape(e.Files[0])}\", \"{JsonEscape(e.Files[1])}\", \"{JsonEscape(e.Files[2])}\"],");
+                    sb.AppendLine($"      \"capturedFrames\": {e.CapturedFrames},");
+                    sb.AppendLine($"      \"success\": {(e.Success ? "true" : "false")},");
+                    sb.AppendLine($"      \"diagnostics\": \"{JsonEscape(e.Diagnostics)}\",");
+                    sb.AppendLine($"      \"error\": \"{JsonEscape(e.Error)}\"");
+                    sb.AppendLine("    }" + comma);
+                }
+
+                sb.AppendLine("  ]");
+                sb.AppendLine("}");
+
+                File.WriteAllText(manifestPath, sb.ToString(), new UTF8Encoding(false));
+                LogInfo($"[AnimStrips] Wrote manifest -> {manifestPath} (sequences={entries.Count}).");
+            }
+            catch (Exception ex)
+            {
+                LogWarning($"[AnimStrips] WriteAnimManifestJson failed: {ex.Message}");
             }
         }
 

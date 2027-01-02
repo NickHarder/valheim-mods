@@ -1,7 +1,7 @@
 # Master Roadmap — Phase 5: Overnight Live-Motion Animation Verification, All-36-Arena Vanilla Asset & Grounding Sweep, AI/Villager/Swarm Hardening, Proximity UX & `>= 9.4/10` Visual Convergence
 
 - **Status**: `IN_PROGRESS`
-- **Watchdog TaskId**: `51749724-5de4-483b-ab28-87a4518f9adb/task-5977` (`*/20 * * * *`, `IsDaemon: true`, `MaxIterations: 36`)
+- **Watchdog TaskId**: `51749724-5de4-483b-ab28-87a4518f9adb/task-6089` (`*/20 * * * *`, `IsDaemon: true`, `MaxIterations: 36`)
 - **State File**: `.overnight-goal-state.md`
 - **Scope**: All 5 Valheim `1.0.32` Party Suite mods (`ValheimPartyHub`, `ValheimPropHunt`, `ValheimTTT`, `ValheimFlood`, `ValheimDeathrun`) + `tools/ValheimTrailerDirector` verification harness + `tests/ValheimPartySuite.IntegrationTests` + Blender 5.3.1 hero craft.
 - **Trailers**: **PAUSED** (zero video production; all live captures strictly silent `AudioListener.volume = 0f`; unstage `ValheimTrailerDirector.dll` from `.valheim-macos-profile/BepInEx/plugins/` immediately after every live verification run).
@@ -42,7 +42,7 @@
     10. `ValheimFlood`: `1.6s` `36°` capsize-heel & `42°` plunge ship sinking sequence.
   - Fan out independent `research` motion-critic subagents to inspect every 3-frame strip, fix every pivot seam, clipping limb, stiff ease, or pose glitch via parallel `self` subagents, re-verify clean, and commit locally (`NO git push`).
 
-- [ ] **M2 — All-36-Arena & Open-World Biome Vanilla Asset Variety, Grounding & Lighting Sweep**
+- [x] **M2 — All-36-Arena & Open-World Biome Vanilla Asset Variety, Grounding & Lighting Sweep** (`5,500/5,500` tests, `0` warn/`0` err, `4/4` coexistence, all 36 arenas grounded/lit/cleared, pushed to `origin main`)
   - Fan out 4 parallel mod subagents across all 36 built-in arenas & open-world biome templates (`10` PropHunt, `8` TTT, `6` Flood basins + coastal harbors, `13` Deathrun courses):
     - Enrich late-biome Prop Hunt & TTT blueprints (`MistlandsLibrary`, `DvergrDockyard`, `AshlandsCitadel`, `DeepNorthMeadhall`, `MountainKeep`, `SunkenCatacombs`, `DeepNorthBastion`) with authentic Valheim 1.0 biome-matched vanilla `ZNetScene` furniture/props (`dvergrprops_*`, `piece_blackmarble_*`, `piece_throne*`, `armor_stand`, `piece_cauldron`, `piece_pot1..3`, `goblin_totemholder`, pelts/rugs) while verifying every referenced prefab exists in Valheim 1.0.
     - Audit and fix every floating/sunken/clipped piece, unfueled hearth/brazier, blocked doorway, or over-bright point-light hotspot across all 36 arenas.
@@ -56,7 +56,7 @@
     - **Deathrun**: Physical AI Loki lever pulls along viaduct, Voronoi Spleef floe jumping + Tier-0 clutch Basalt saves, relentless `MeadhallHoldout` Draugr/Skeleton south-causeway gate-breach & `Aegis Pyre` attack/stoke loops, LOS-validated Einherjar Hearth-Guards.
   - Build, run `100%` tests, and commit locally.
 
-- [ ] **M4 — End-to-End Proximity Highlight, `Hoverable` Keycap & Newcomer Instruction UX Sweep**
+- [x] **M4 — End-to-End Proximity Highlight, `Hoverable` Keycap & Newcomer Instruction UX Sweep** (`5,500/5,500` tests incl. `Invariant10` zero `Renderer.material` leaks & 100% localized `$KEY_Use` across all 5 mods, dynamic keycaps, Quick-Start Guides, pushed to `origin main`)
   - Fan out 5 parallel UX subagents (1 per mod) auditing every single interactable, station, pickup, portal, corpse, sabotage fixture, raft piece, ballista, catapult, lever, pyre, and gather totem:
     - Confirm generous `"piece"`-layer collider + Valheim 1.0 3-method `Hoverable` + zero-leak `MaterialPropertyBlock` `3.5–4.5m` proximity wakeup highlight.
     - Replace any remaining hardcoded keycap strings in HUD cues/banners/guide tabs with dynamic formatting from each mod's actual `ConfigEntry<KeyCode>` bindings (preserving exact `31` hotkeys).

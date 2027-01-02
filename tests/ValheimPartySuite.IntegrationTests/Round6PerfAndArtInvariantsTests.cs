@@ -1184,6 +1184,399 @@ namespace ValheimPartySuite.IntegrationTests
         }
 
         // -----------------------------------------------------------------
+        // 10. Zero Renderer.material/materials Leaks, Hoverable $KEY_ Localization & Key-Formatting Audit
+        // -----------------------------------------------------------------
+
+        private static readonly HashSet<string> ForbiddenRendererMaterialMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "get_material",
+            "set_material",
+            "get_materials",
+            "set_materials"
+        };
+
+        private static readonly Dictionary<string, string> PrimaryConfigTypeByMod = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["PropHunt"] = "PropHuntConfig",
+            ["TTT"] = "TttConfig",
+            ["Flood"] = "FloodConfig",
+            ["Deathrun"] = "DeathrunConfig",
+            ["PartyHub"] = "PartyHubConfig"
+        };
+
+        [Fact]
+        public void Invariant10_ZeroRendererMaterialInstanceLeaksAndHoverableLocalizationAcrossAllFiveMods()
+        {
+            string root = LocateWorkspaceRoot();
+            var errors = new List<string>();
+            bool foundDeathrunCourseManager = false;
+            int totalHoverablesAudited = 0;
+
+            foreach (ModDllSpec spec in AllFiveMods)
+            {
+                string dllPath = Path.Combine(root, spec.RelativeDllPath);
+                if (!File.Exists(dllPath))
+                {
+                    errors.Add($"{spec.ModId}: Compiled Release DLL missing at {dllPath}");
+                    continue;
+                }
+
+                using AssemblyDefinition asm = ReadAssemblyMetadataOnly(dllPath);
+                string assemblyName = asm.Name?.Name ?? spec.ModId;
+                List<TypeDefinition> allTypes = CollectAllTypes(asm.MainModule);
+
+                var typesByFullName = new Dictionary<string, TypeDefinition>(StringComparer.Ordinal);
+                var methodsBySignature = new Dictionary<string, MethodDefinition>(StringComparer.Ordinal);
+                foreach (TypeDefinition t in allTypes)
+                {
+                    typesByFullName[t.FullName] = t;
+                    foreach (MethodDefinition m in t.Methods)
+                    {
+                        methodsBySignature[m.FullName] = m;
+                    }
+                }
+
+                // 1. Zero UnityEngine.Renderer.material / materials instance leaks in Update/LateUpdate
+                //    across all 5 mods AND in ALL methods of DeathrunCourseManager.
+                foreach (TypeDefinition type in allTypes)
+                {
+                    bool isDeathrunCourseManager = IsWithinTypeName(type, "DeathrunCourseManager");
+                    if (string.Equals(type.Name, "DeathrunCourseManager", StringComparison.Ordinal))
+                    {
+                        foundDeathrunCourseManager = true;
+                    }
+
+                    foreach (MethodDefinition method in type.Methods)
+                    {
+                        if (!method.HasBody) continue;
+
+                        bool isHotLifecycleMethod =
+                            string.Equals(method.Name, "Update", StringComparison.Ordinal) ||
+                            string.Equals(method.Name, "LateUpdate", StringComparison.Ordinal);
+
+                        if (!isHotLifecycleMethod && !isDeathrunCourseManager)
+                        {
+                            continue;
+                        }
+
+                        foreach (Instruction instr in method.Body.Instructions)
+                        {
+                            if ((instr.OpCode.Code == Code.Call || instr.OpCode.Code == Code.Callvirt) &&
+                                instr.Operand is MethodReference mr &&
+                                IsForbiddenRendererMaterialCall(mr))
+                            {
+                                errors.Add(
+                                    $"{assemblyName} :: {type.FullName}::{method.Name} invokes forbidden " +
+                                    $"{mr.DeclaringType?.FullName}::{mr.Name} at IL_{instr.Offset:X4} " +
+                                    "(creates leaked Unity Material instance; use sharedMaterial or MaterialPropertyBlock).");
+                            }
+                        }
+                    }
+                }
+
+                // 2. Hoverable $KEY_ localization enforcement:
+                //    Every non-abstract Hoverable whose GetHoverText() (including 1-hop intra-module helpers)
+                //    emits a "$KEY_" token MUST invoke Localization::Localize(System.String).
+                foreach (TypeDefinition type in allTypes)
+                {
+                    if (type.IsInterface || type.IsAbstract || !type.HasInterfaces)
+                    {
+                        continue;
+                    }
+
+                    bool implementsHoverable = type.Interfaces.Any(ii =>
+                        string.Equals(ii.InterfaceType?.Name, "Hoverable", StringComparison.Ordinal));
+                    if (!implementsHoverable)
+                    {
+                        continue;
+                    }
+
+                    totalHoverablesAudited++;
+                    MethodDefinition? getHoverText = FindZeroArgMethodInModule(type, "GetHoverText", typesByFullName);
+                    if (getHoverText == null || !getHoverText.HasBody)
+                    {
+                        errors.Add(
+                            $"{assemblyName} :: {type.FullName}::GetHoverText is missing a method body.");
+                        continue;
+                    }
+
+                    List<MethodDefinition> oneHopMethods = CollectOneHopIntraModuleMethods(getHoverText, methodsBySignature);
+                    bool usesKeyToken = oneHopMethods.Any(ContainsKeyTokenLiteral);
+                    if (!usesKeyToken)
+                    {
+                        continue;
+                    }
+
+                    List<MethodDefinition> reachableMethods = CollectReachableMethods(asm.MainModule, getHoverText);
+                    bool callsLocalize = reachableMethods.Any(CallsLocalizationLocalizeString);
+                    if (!callsLocalize)
+                    {
+                        errors.Add(
+                            $"{assemblyName} :: {type.FullName}::{getHoverText.Name} emits raw '$KEY_' token " +
+                            "without invoking Localization::Localize(System.String).");
+                    }
+                }
+
+                // 3. Suite-wide Config & dynamic key-formatting purity sanity check.
+                if (PrimaryConfigTypeByMod.TryGetValue(spec.ModId, out string? primaryConfigName))
+                {
+                    TypeDefinition? configType = allTypes.FirstOrDefault(t =>
+                        string.Equals(t.Name, primaryConfigName, StringComparison.Ordinal));
+                    if (configType == null)
+                    {
+                        errors.Add(
+                            $"{assemblyName} :: Missing expected primary config type '{primaryConfigName}'.");
+                    }
+                    else
+                    {
+                        bool exposesKeyCodeConfig = TypeExposesKeyCodeConfigMember(configType);
+                        if (!exposesKeyCodeConfig)
+                        {
+                            errors.Add(
+                                $"{assemblyName} :: {configType.FullName} does not expose any UnityEngine.KeyCode config binding.");
+                        }
+
+                        bool hasConfigKeyLabel = configType.Properties.Any(p =>
+                            p.Name.EndsWith("KeyLabel", StringComparison.Ordinal));
+                        bool hasFormatKeyCodeInAssembly = allTypes.Any(t =>
+                            t.Methods.Any(IsFormatKeyCodeMethod));
+                        bool hasPartyHubMenuKeyHelper =
+                            string.Equals(spec.ModId, "PartyHub", StringComparison.Ordinal) &&
+                            allTypes.Any(t =>
+                                t.Methods.Any(m => string.Equals(m.Name, "ResolveMenuKey", StringComparison.Ordinal)) ||
+                                t.Fields.Any(f => f.Name.EndsWith("KeyLabel", StringComparison.Ordinal)) ||
+                                t.Properties.Any(p => p.Name.EndsWith("KeyLabel", StringComparison.Ordinal)));
+
+                        if (!hasFormatKeyCodeInAssembly && !hasConfigKeyLabel && !hasPartyHubMenuKeyHelper)
+                        {
+                            errors.Add(
+                                $"{assemblyName} :: Missing dynamic key-formatting helper (FormatKeyCode(KeyCode) method " +
+                                $"or *KeyLabel property on {configType.FullName}).");
+                        }
+                    }
+                }
+            }
+
+            if (!foundDeathrunCourseManager)
+            {
+                errors.Add("Did not locate DeathrunCourseManager in ValheimDeathrun.dll during Renderer.material leak audit.");
+            }
+
+            if (totalHoverablesAudited == 0)
+            {
+                errors.Add("Expected at least one non-abstract Hoverable implementation across AllFiveMods, found 0.");
+            }
+
+            Assert.True(
+                errors.Count == 0,
+                "Invariant 10 (Zero Renderer.material/materials leaks, Hoverable $KEY_ localization & key-formatting audit) failed:\n" +
+                string.Join("\n", errors));
+        }
+
+        private static bool IsWithinTypeName(TypeDefinition type, string targetTypeName)
+        {
+            TypeDefinition? current = type;
+            while (current != null)
+            {
+                if (string.Equals(current.Name, targetTypeName, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                current = current.DeclaringType;
+            }
+
+            return false;
+        }
+
+        private static bool IsForbiddenRendererMaterialCall(MethodReference mr)
+        {
+            if (!string.Equals(mr.DeclaringType?.FullName, "UnityEngine.Renderer", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!ForbiddenRendererMaterialMethods.Contains(mr.Name))
+            {
+                return false;
+            }
+
+            return mr.Name switch
+            {
+                "get_material" => mr.Parameters.Count == 0,
+                "set_material" => mr.Parameters.Count == 1 &&
+                                  string.Equals(mr.Parameters[0].ParameterType?.FullName, "UnityEngine.Material", StringComparison.Ordinal),
+                "get_materials" => mr.Parameters.Count == 0,
+                "set_materials" => mr.Parameters.Count == 1 &&
+                                   string.Equals(mr.Parameters[0].ParameterType?.FullName, "UnityEngine.Material[]", StringComparison.Ordinal),
+                _ => false
+            };
+        }
+
+        private static MethodDefinition? FindZeroArgMethodInModule(
+            TypeDefinition startType,
+            string methodName,
+            Dictionary<string, TypeDefinition> typesByFullName)
+        {
+            TypeDefinition? current = startType;
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (current != null && visited.Add(current.FullName))
+            {
+                MethodDefinition? match = current.Methods.FirstOrDefault(m =>
+                    !m.IsStatic &&
+                    m.Parameters.Count == 0 &&
+                    (string.Equals(m.Name, methodName, StringComparison.Ordinal) ||
+                     m.Name.EndsWith("." + methodName, StringComparison.Ordinal)));
+                if (match != null)
+                {
+                    return match;
+                }
+
+                string? baseFullName = current.BaseType?.FullName;
+                if (baseFullName != null && typesByFullName.TryGetValue(baseFullName, out TypeDefinition? baseDef))
+                {
+                    current = baseDef;
+                }
+                else
+                {
+                    current = null;
+                }
+            }
+
+            return null;
+        }
+
+        private static List<MethodDefinition> CollectOneHopIntraModuleMethods(
+            MethodDefinition entryMethod,
+            Dictionary<string, MethodDefinition> methodsBySignature)
+        {
+            var result = new List<MethodDefinition> { entryMethod };
+            if (!entryMethod.HasBody)
+            {
+                return result;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal)
+            {
+                entryMethod.FullName
+            };
+
+            foreach (Instruction instr in entryMethod.Body.Instructions)
+            {
+                if ((instr.OpCode.Code == Code.Call || instr.OpCode.Code == Code.Callvirt) &&
+                    instr.Operand is MethodReference mr &&
+                    methodsBySignature.TryGetValue(mr.FullName, out MethodDefinition? targetDef) &&
+                    seen.Add(targetDef.FullName))
+                {
+                    result.Add(targetDef);
+                }
+            }
+
+            return result;
+        }
+
+        private static bool ContainsKeyTokenLiteral(MethodDefinition method)
+        {
+            if (!method.HasBody)
+            {
+                return false;
+            }
+
+            foreach (Instruction instr in method.Body.Instructions)
+            {
+                if (instr.OpCode.Code == Code.Ldstr &&
+                    instr.Operand is string literal &&
+                    literal.IndexOf("$KEY_", StringComparison.Ordinal) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool CallsLocalizationLocalizeString(MethodDefinition method)
+        {
+            if (!method.HasBody)
+            {
+                return false;
+            }
+
+            foreach (Instruction instr in method.Body.Instructions)
+            {
+                if ((instr.OpCode.Code == Code.Call || instr.OpCode.Code == Code.Callvirt) &&
+                    instr.Operand is MethodReference mr &&
+                    string.Equals(mr.DeclaringType?.Name, "Localization", StringComparison.Ordinal) &&
+                    string.Equals(mr.Name, "Localize", StringComparison.Ordinal) &&
+                    mr.Parameters.Count == 1 &&
+                    string.Equals(mr.Parameters[0].ParameterType?.FullName, "System.String", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TypeExposesKeyCodeConfigMember(TypeDefinition configType)
+        {
+            foreach (PropertyDefinition prop in configType.Properties)
+            {
+                if (TypeRefContainsKeyCode(prop.PropertyType))
+                {
+                    return true;
+                }
+            }
+
+            foreach (FieldDefinition field in configType.Fields)
+            {
+                if (TypeRefContainsKeyCode(field.FieldType))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TypeRefContainsKeyCode(TypeReference? typeRef)
+        {
+            if (typeRef == null)
+            {
+                return false;
+            }
+
+            if (string.Equals(typeRef.FullName, "UnityEngine.KeyCode", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (typeRef is GenericInstanceType git)
+            {
+                foreach (TypeReference ga in git.GenericArguments)
+                {
+                    if (TypeRefContainsKeyCode(ga))
+                    {
+                        return true;
+                    }
+                }
+            }
+            else if (typeRef is TypeSpecification spec && spec.ElementType != null && !ReferenceEquals(spec.ElementType, typeRef))
+            {
+                return TypeRefContainsKeyCode(spec.ElementType);
+            }
+
+            return false;
+        }
+
+        private static bool IsFormatKeyCodeMethod(MethodDefinition method)
+        {
+            return string.Equals(method.Name, "FormatKeyCode", StringComparison.Ordinal) &&
+                   method.Parameters.Count == 1 &&
+                   string.Equals(method.Parameters[0].ParameterType?.FullName, "UnityEngine.KeyCode", StringComparison.Ordinal);
+        }
+
+        // -----------------------------------------------------------------
         // Mono.Cecil Static Inspection Helpers (Zero System.Reflection Loads)
         // -----------------------------------------------------------------
 
